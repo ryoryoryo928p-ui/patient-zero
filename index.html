@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.2</title>
+<title>患者ゼロ — 試作v0.3</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -45,7 +45,22 @@
     display:flex; align-items:center; justify-content:center;
   }
   .patient{filter:drop-shadow(0 0 5px #9be15d);}
-  .controls{display:grid; grid-template-columns:repeat(3,1fr); gap:7px;}
+  .controlDeck{display:grid; grid-template-columns:150px 1fr; gap:12px; align-items:stretch;}
+  .dpad{display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,48px); gap:5px;}
+  .dpad button{padding:0; font-size:22px; line-height:1; touch-action:manipulation; user-select:none;}
+  .dpad .up{grid-column:2; grid-row:1;}
+  .dpad .left{grid-column:1; grid-row:2;}
+  .dpad .right{grid-column:3; grid-row:2;}
+  .dpad .down{grid-column:2; grid-row:3;}
+  .dpadCenter{
+    grid-column:2; grid-row:2; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    border:1px solid var(--line); border-radius:11px; background:#171e15; color:var(--accent);
+    font-size:18px; line-height:1.05; user-select:none;
+  }
+  .dpadCenter small{font-size:9px; color:var(--muted); letter-spacing:.08em;}
+  .dpad button.invalid{animation:shake .28s linear; border-color:var(--danger);}
+  .actionStack{display:grid; grid-template-rows:repeat(3,1fr); gap:7px;}
+  .actionStack button{width:100%;}
   button{
     appearance:none; border:1px solid var(--line); background:#2a3526; color:var(--text);
     border-radius:11px; padding:11px 6px; font-size:14px; font-weight:650; cursor:pointer;
@@ -105,14 +120,16 @@
   @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-2px);}75%{transform:translateX(2px);}}
   @media (max-width:430px){
     h1{font-size:24px;} .stats{grid-template-columns:repeat(2,1fr);}
-    .controls{grid-template-columns:repeat(3,1fr);} button{font-size:13px; padding:10px 3px;}
+    .controlDeck{grid-template-columns:138px 1fr; gap:9px;}
+    .dpad{grid-template-rows:repeat(3,44px);}
+    button{font-size:13px; padding:10px 3px;}
   }
 </style>
 </head>
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.2｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
+  <div class="sub">試作v0.3｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
 
   <section class="panel">
     <div class="stats">
@@ -132,10 +149,19 @@
   <div id="board" aria-label="スーパーのマップ"></div>
 
   <section class="panel">
-    <div class="controls">
-      <button id="hideBtn">🫥 隠れる</button>
-      <button id="shoutBtn">📣 叫ぶ</button>
-      <button id="endBtn" class="primary">ターン終了 ▶</button>
+    <div class="controlDeck">
+      <div class="dpad" aria-label="十字キー">
+        <button class="up" data-dir="up" aria-label="上へ移動、または上の人間を噛む">▲</button>
+        <button class="left" data-dir="left" aria-label="左へ移動、または左の人間を噛む">◀</button>
+        <div class="dpadCenter" aria-label="行動力"><span>🧟‍♂️</span><small id="dpadAp">●●●</small></div>
+        <button class="right" data-dir="right" aria-label="右へ移動、または右の人間を噛む">▶</button>
+        <button class="down" data-dir="down" aria-label="下へ移動、または下の人間を噛む">▼</button>
+      </div>
+      <div class="actionStack">
+        <button id="hideBtn">🫥 隠れる</button>
+        <button id="shoutBtn">📣 叫ぶ</button>
+        <button id="endBtn" class="primary">ターン終了 ▶</button>
+      </div>
     </div>
     <div class="commandTitle">群れへの命令（行動力1・3ターン有効。数が増えるほど聞かなくなる）</div>
     <div class="commands">
@@ -144,7 +170,7 @@
       <button data-command="quiet">静かに</button>
       <button data-command="attack" class="danger">襲え</button>
     </div>
-    <div class="commandTitle">隣のマスをタップで移動／隣の人間をタップで噛む</div>
+    <div class="commandTitle">十字キーで移動／その方向に人間がいれば噛む（PC：矢印キー・WASD）</div>
     <div class="settings">
       <button id="soundBtn">🔊 効果音</button>
       <button data-speed="normal">演出：通常</button>
@@ -437,7 +463,6 @@ function initBoard(){
       const badge=document.createElement("span"); badge.className="badge"; badge.style.display="none";
       const floatText=document.createElement("span"); floatText.className="floatText";
       cell.append(tileIcon,token,badge,floatText);
-      cell.addEventListener("click",()=>cellClick(x,y));
       board.appendChild(cell);
       row.push({cell,tileIcon,token,badge,floatText});
     }
@@ -508,6 +533,8 @@ function render(){
   }
   document.getElementById("log").innerHTML=S.logs.map(m=>`<div>${m}</div>`).join("");
   const disabled=S.over||S.busy||S.patient.ap<=0;
+  document.getElementById("dpadAp").textContent="●".repeat(S.patient.ap)+"○".repeat(3-S.patient.ap);
+  document.querySelectorAll("[data-dir]").forEach(b=>b.disabled=disabled);
   document.getElementById("hideBtn").disabled=disabled||S.patient.hidden;
   document.getElementById("shoutBtn").disabled=disabled;
   document.getElementById("endBtn").disabled=S.over||S.busy;
@@ -523,25 +550,51 @@ function spendAp(){
   S.patient.ap--;
   render();
 }
-function cellClick(x,y){
+function invalidMove(button,message){
+  log(message);
+  render();
+  if(button){
+    button.classList.remove("invalid"); void button.offsetWidth; button.classList.add("invalid");
+    setTimeout(()=>button.classList.remove("invalid"),320);
+  }
+}
+function moveOrBite(dx,dy,button=null){
   if(S.over||S.busy||S.patient.ap<=0) return;
-  if(dist({x,y},S.patient)!==1){ log("移動も噛むのも、隣のマスだけ。"); render(); return; }
+  const x=S.patient.x+dx, y=S.patient.y+dy;
   const e=entityAt(x,y);
   if(e&&e.kind==="human"){
     if(e.state==="healthy"){
       S.patient.hidden=false;
       if(bite(e,true)) spendAp();
     }else{
-      log("もう感染してる。発症を待とう。"); render();
+      invalidMove(button,"もう感染してる。発症を待とう。");
     }
     return;
   }
-  if(e){ log("そこには仲間のゾンビがいる。"); render(); return; }
-  if(tile(x,y)==="D"){ log("入口から出たら感染は広がらない。"); render(); return; }
-  if(!passable(x,y,S.patient)){ log("棚や壁は通れない。"); render(); return; }
+  if(e){ invalidMove(button,"そこには仲間のゾンビがいる。"); return; }
+  if(tile(x,y)==="D"){ invalidMove(button,"入口から出たら感染は広がらない。"); return; }
+  if(!passable(x,y,S.patient)){ invalidMove(button,"棚や壁は通れない。"); return; }
   S.patient.x=x; S.patient.y=y; S.patient.hidden=false;
   spendAp();
 }
+const DIRECTIONS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+document.querySelectorAll("[data-dir]").forEach(b=>{
+  b.addEventListener("click",()=>{
+    const [dx,dy]=DIRECTIONS[b.dataset.dir];
+    moveOrBite(dx,dy,b);
+  });
+});
+document.addEventListener("keydown",event=>{
+  const key=event.key.toLowerCase();
+  const dir=key==="arrowup"||key==="w"?"up":
+    key==="arrowdown"||key==="s"?"down":
+    key==="arrowleft"||key==="a"?"left":
+    key==="arrowright"||key==="d"?"right":null;
+  if(!dir) return;
+  event.preventDefault();
+  const [dx,dy]=DIRECTIONS[dir];
+  moveOrBite(dx,dy,document.querySelector(`[data-dir="${dir}"]`));
+});
 document.getElementById("hideBtn").addEventListener("click",()=>{
   if(S.patient.ap<=0||S.over||S.busy) return;
   S.patient.hidden=true;
