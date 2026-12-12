@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.9</title>
+<title>患者ゼロ — 試作v0.10</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -164,6 +164,9 @@
   .token.giant{background:#fee2e2; border-color:#dc2626; transform:scale(1.12);}
   .token.screamer{background:#fae8ff; border-color:#c026d3;}
   .token.spore{background:#dcfce7; border-color:#16a34a;}
+  .token.crawler{background:#ede9fe; border-color:#7c3aed;}
+  .token.mimic{background:#ffedd5; border-color:#ea580c;}
+  .token.bloater{background:#fef3c7; border-color:#d97706; transform:scale(1.08);}
   .token.incubating{background:#fee2e2; border-color:#ef4444; animation:pulse .8s ease-in-out infinite alternate;}
   .token.guard{background:#dbeafe; border-color:#3b82f6;}
   .token.staff{background:#fef3c7; border-color:#f59e0b;}
@@ -201,7 +204,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.9｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
+  <div class="sub">試作v0.10｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
@@ -271,9 +274,9 @@
       <h2 id="gameTitle">患者ゼロ</h2>
       <p class="titleLead">あなたは最初のゾンビ。潜伏期間を使って感染を広げ、封鎖前に感染率70%を目指せ。<br>開始場所は毎回ランダムに決まる。</p>
       <div class="mapChoices">
-        <button data-map="supermarket"><span class="btnLabel">🛒 スーパー</span><span class="btnDesc">難易度：普通／24人（店員4・客20）<br>棚とレジの標準マップ。まずはここから。</span></button>
-        <button data-map="hospital"><span class="btnLabel">🏥 病院</span><span class="btnDesc">難易度：やや難／19人（看護師4・患者15）<br>患者は逃げるのが遅いが、看護師の通報が早い。</span></button>
-        <button data-map="station"><span class="btnLabel">🚉 駅</span><span class="btnDesc">難易度：やや難／26人（駅員4・乗客22）<br>人が多く広い。7ターンごとに電車が来て、ホームの人が逃げ、新しい乗客が入る。</span></button>
+        <button data-map="supermarket"><span class="btnLabel">🛒 スーパー</span><span class="btnDesc">難易度：普通／19×13・27人（店員4・客23）<br>棚とレジの標準マップ。まずはここから。</span></button>
+        <button data-map="hospital"><span class="btnLabel">🏥 病院</span><span class="btnDesc">難易度：やや難／20×14・22人（看護師5・患者17）<br>患者は逃げるのが遅いが、看護師の通報が早い。</span></button>
+        <button data-map="station"><span class="btnLabel">🚉 駅</span><span class="btnDesc">難易度：やや難／22×14・32人（駅員5・乗客27）<br>人が多く広い。7ターンごとに電車が来て、ホームの人が逃げ、新しい乗客が入る。</span></button>
       </div>
       <div class="titleMeta">
         <button id="titleSoundBtn">🔊 効果音</button>
@@ -332,7 +335,7 @@
       <p>他のゾンビは半自動で人間を襲う。命令で方向は付けられるが、群れが増えるほど言うことを聞かなくなる。「集まれ」は自分の近くへ、「散れ」は別々の人間へ、「静かに」はその場でほぼ襲わず、「襲え」は2マス追いかける。</p>
       <p>騒ぎが大きくなると警戒度が上がり、警備員が来て、やがて封鎖が始まる。封鎖前に感染率70%へ達すれば勝ち。患者ゼロが倒れるか、封鎖が完了すれば負け。</p>
       <p>病院では患者が逃げるのが遅い代わりに、看護師の通報が早い。駅では6ターンごとに電車が来て、ホームの人間が逃げ、新しい乗客が入ってくる。</p>
-      <p>感染者が3・7・11・15人に達すると変異を1つ選べる。発症時に異常個体になることがあり、🏃疾走体は速く、🦍巨体は硬く、📣叫喚体は群れを呼び、🍄胞子体は隣の人間へ感染を広げる。</p>
+      <p>感染者が3・7・11・15人に達すると変異を1つ選べる。発症時に異常個体になることがあり、🏃疾走体は速く、🦍巨体は硬く、📣叫喚体は群れを呼び、🍄胞子体は隣へ感染を広げ、🕷️這行体は障害物を越え、🗣️模倣体は人間を引き寄せ、💣膨張体は倒されると破裂する。</p>
       <p>凡例：🧟‍♂️患者ゼロ／🧟ゾンビ／🤢潜伏中／👮警備員／🟩出口</p>
     </details>
   </section>
@@ -343,84 +346,89 @@
 const MAPS = {
   supermarket:{
     id:"supermarket", name:"スーパー", icon:"🛒", place:"スーパー",
-    total:24, staff:4, guardAt:60, lockAt:85, lockTurns:6,
+    total:27, staff:4, guardAt:60, lockAt:85, lockTurns:6,
     staffName:"店員", customerName:"客", guardName:"警備員",
     staffIcon:"🧑‍💼", customerIcon:"👤", lockdownName:"シャッター封鎖",
     callChance:.3, callAlert:2, spawnDist:5,
     tileIcons:{S:"▦",R:"▣"},
     starts:[
-      {x:1,y:1,label:"バックヤード"},{x:15,y:1,label:"倉庫"},
-      {x:1,y:10,label:"トイレ付近"},{x:15,y:10,label:"駐車場側入口"}
+      {x:1,y:1,label:"バックヤード"},{x:17,y:1,label:"倉庫"},
+      {x:1,y:11,label:"トイレ付近"},{x:17,y:11,label:"駐車場側入口"}
     ],
-    guardSpots:[{x:9,y:10},{x:8,y:10},{x:10,y:10},{x:9,y:9}],
+    guardSpots:[{x:10,y:10},{x:9,y:10},{x:11,y:10},{x:10,y:9}],
     layout:[
-      "#################",
-      "#BBB..SSS...SSS.#",
-      "#B....SSS...SSS.#",
-      "#....SSS....SSS.#",
-      "#...............#",
-      "#.SSS...RRR...S.#",
-      "#.SSS...RRR...S.#",
-      "#...............#",
-      "#.SSS....SSS....#",
-      "#.SSS....SSS....#",
-      "#...............#",
-      "########DDD######"
+      "###################",
+      "#BBB...SSS....SSS.#",
+      "#B.....SSS....SSS.#",
+      "#......SSS....SSS.#",
+      "#.................#",
+      "#.SSS....RRR....S.#",
+      "#.SSS....RRR....S.#",
+      "#.................#",
+      "#.SSS.....SSS.....#",
+      "#.SSS.....SSS.....#",
+      "#.................#",
+      "#.................#",
+      "#########DDD#######"
     ]
   },
   hospital:{
     id:"hospital", name:"病院", icon:"🏥", place:"病院",
-    total:19, staff:4, guardAt:60, lockAt:85, lockTurns:6,
+    total:22, staff:5, guardAt:60, lockAt:85, lockTurns:6,
     staffName:"看護師", customerName:"患者", guardName:"警備員",
     staffIcon:"🧑‍⚕️", customerIcon:"🤒", lockdownName:"病棟封鎖",
     callChance:.4, callAlert:2, spawnDist:4, patientSlow:true,
     tileIcons:{S:"🛏️",R:"✚"},
     starts:[
-      {x:1,y:1,label:"霊安室"},{x:15,y:1,label:"空き病室"},
-      {x:1,y:10,label:"倉庫"},{x:15,y:10,label:"救急入口付近"}
+      {x:1,y:1,label:"霊安室"},{x:18,y:1,label:"空き病室"},
+      {x:1,y:11,label:"倉庫"},{x:18,y:11,label:"救急入口付近"}
     ],
-    guardSpots:[{x:8,y:6},{x:7,y:6},{x:9,y:6},{x:8,y:7}],
+    guardSpots:[{x:9,y:6},{x:10,y:6},{x:8,y:6},{x:11,y:6}],
     layout:[
-      "#################",
-      "#B..#...#...#..B#",
-      "#.S.#.S.#.S.#.S.#",
-      "#...#...#...#...#",
-      "#..#..#..#..#...#",
-      "#......RRR......#",
-      "#...............#",
-      "#..#..#..#..#...#",
-      "#...#...#...#...#",
-      "#.S.#.S.#.S.#.S.#",
-      "#B..#...#...#..B#",
-      "#######DDD#######"
+      "####################",
+      "#B..#....#....#...B#",
+      "#.S.#..S.#..S.#.S..#",
+      "#...#....#....#....#",
+      "#..#...#....#...#..#",
+      "#.......RRRR.......#",
+      "#..................#",
+      "#.......RRRR.......#",
+      "#..#...#....#...#..#",
+      "#...#....#....#....#",
+      "#.S.#..S.#..S.#.S..#",
+      "#B..#....#....#...B#",
+      "#..................#",
+      "########DDD#########"
     ]
   },
   station:{
     id:"station", name:"駅", icon:"🚉", place:"駅",
-    total:26, staff:4, guardAt:55, lockAt:85, lockTurns:6, alertRate:.9,
+    total:32, staff:5, guardAt:55, lockAt:85, lockTurns:6, alertRate:.9,
     staffName:"駅員", customerName:"乗客", guardName:"警備員",
     staffIcon:"🧑‍✈️", customerIcon:"👤", lockdownName:"改札封鎖",
     callChance:.3, callAlert:2, spawnDist:5, trainEvery:7,
     tileIcons:{S:"▦",R:"▣",T:"🚃"},
     starts:[
-      {x:1,y:1,label:"トイレ付近"},{x:8,y:1,label:"改札裏"},
-      {x:15,y:1,label:"清掃員室"},{x:1,y:10,label:"ホームの端"},
-      {x:15,y:10,label:"ホームの端"}
+      {x:1,y:1,label:"トイレ付近"},{x:10,y:1,label:"改札裏"},
+      {x:20,y:1,label:"清掃員室"},{x:1,y:12,label:"ホームの端"},
+      {x:20,y:12,label:"ホームの端"}
     ],
-    guardSpots:[{x:8,y:7},{x:7,y:7},{x:9,y:7},{x:8,y:8}],
+    guardSpots:[{x:10,y:8},{x:9,y:8},{x:11,y:8},{x:10,y:9}],
     layout:[
-      "##DDD############",
-      "#...............#",
-      "#.SS...RRR...SS.#",
-      "#...............#",
-      "#..SS.......SS..#",
-      "#...............#",
-      "#.RRR...S...RRR.#",
-      "#...............#",
-      "#...............#",
-      "#PPPPPPPPPPPPPPP#",
-      "#PPPPPPPPPPPPPPP#",
-      "####TTT###TTT####"
+      "##DDD#################",
+      "#....................#",
+      "#.SS....RRR....SS....#",
+      "#....................#",
+      "#..SS..........SS....#",
+      "#....................#",
+      "#.RRR....S.....RRR...#",
+      "#....................#",
+      "#....................#",
+      "#....................#",
+      "#....................#",
+      "#PPPPPPPPPPPPPPPPPPPP#",
+      "#PPPPPPPPPPPPPPPPPPPP#",
+      "#####TTT######TTT#####"
     ]
   }
 };
@@ -469,13 +477,20 @@ const MUTATIONS = [
   {id:"thickSkin", icon:"🛡️", name:"厚い皮膚", desc:"患者ゼロのHPが3回復し、仲間ゾンビのHPも1増える"},
   {id:"mimic", icon:"🫥", name:"擬態", desc:"「隠れる」が行動力を消費しなくなる"},
   {id:"farHowl", icon:"🌕", name:"遠吠え", desc:"「叫ぶ」で警戒度が上がらなくなる"},
-  {id:"abnormalRate", icon:"🧬", name:"異常発生", desc:"異常個体が生まれる確率が15%上がる"}
+  {id:"abnormalRate", icon:"🧬", name:"異常発生", desc:"異常個体が生まれる確率が15%上がる"},
+  {id:"outbreak", icon:"💥", name:"感染爆発", desc:"発症した瞬間、隣の健康な人間が20%で感染する"},
+  {id:"camouflage", icon:"🎭", name:"偽装潜伏", desc:"潜伏中の人間が出口へ逃げず、普段通りうろつく"},
+  {id:"regeneration", icon:"♻️", name:"再生", desc:"4ターンごとに患者ゼロと仲間ゾンビがHP1回復する"},
+  {id:"lockdownDelay", icon:"⏳", name:"封鎖遅延", desc:"封鎖カウントダウンが2ターン長くなる"}
 ];
 const SPECIALS = {
   runner:{icon:"🏃", name:"疾走体", desc:"人間を追うとき常に2マス移動する"},
   giant:{icon:"🦍", name:"巨体", desc:"HPが高いが、発症時に警戒度が大きく上がる"},
   screamer:{icon:"📣", name:"叫喚体", desc:"毎ターン叫んで群れを呼ぶが、警戒度も上がる"},
-  spore:{icon:"🍄", name:"胞子体", desc:"隣の健康な人間を毎ターン25%で感染させる"}
+  spore:{icon:"🍄", name:"胞子体", desc:"隣の健康な人間を毎ターン25%で感染させる"},
+  crawler:{icon:"🕷️", name:"這行体", desc:"棚・ベッド・改札などの障害物を乗り越えて移動できる"},
+  mimic:{icon:"🗣️", name:"模倣体", desc:"人の声を真似て、近くの健康な人間を引き寄せる"},
+  bloater:{icon:"💣", name:"膨張体", desc:"倒されると破裂し、隣の健康な人間を感染させる"}
 };
 function hasMutation(id){ return S && S.mutations.includes(id); }
 function sleep(ms){ return ms>0 ? new Promise(r=>setTimeout(r,ms)) : Promise.resolve(); }
@@ -633,9 +648,10 @@ function entityAt(x,y){
   if(S.patient.x===x && S.patient.y===y) return S.patient;
   return S.humans.find(h=>h.x===x&&h.y===y) || S.zombies.find(z=>z.x===x&&z.y===y) || null;
 }
-function passable(x,y,ignore=null){
+function passable(x,y,ignore=null,mover=ignore){
   const t=tile(x,y);
-  if(t==="#"||t==="S"||t==="R"||t==="T") return false;
+  if(t==="#") return false;
+  if((t==="S"||t==="R"||t==="T") && !(mover&&mover.special==="crawler")) return false;
   if(t==="D" && S.shutterClosed) return false;
   const e=entityAt(x,y);
   return !e || e===ignore;
@@ -669,7 +685,7 @@ function pathTo(start, goals, ignore=null){
     for(const [dx,dy] of shuffle([...DIRS])){
       const nx=cur.x+dx, ny=cur.y+dy, k=nx+","+ny;
       if(prev.has(k)) continue;
-      if(!passable(nx,ny,ignore) && !goalSet.has(k)) continue;
+      if(!passable(nx,ny,ignore,start) && !goalSet.has(k)) continue;
       if(entityAt(nx,ny) && entityAt(nx,ny)!==ignore && !goalSet.has(k)) continue;
       prev.set(k,cur.x+","+cur.y);
       q.push({x:nx,y:ny});
@@ -677,19 +693,19 @@ function pathTo(start, goals, ignore=null){
   }
   return [];
 }
-function adjacentGoals(target){
+function adjacentGoals(target,mover=null){
   return DIRS.map(([dx,dy])=>({x:target.x+dx,y:target.y+dy}))
-    .filter(p=>passable(p.x,p.y));
+    .filter(p=>passable(p.x,p.y,mover,mover));
 }
 function moveToward(e,target,speed,adjacent=false){
   for(let i=0;i<speed;i++){
     if(adjacent && dist(e,target)<=1) break;
     if(!adjacent && e.x===target.x && e.y===target.y) break;
-    const goals=adjacent ? adjacentGoals(target) : [target];
+    const goals=adjacent ? adjacentGoals(target,e) : [target];
     const path=pathTo(e,goals,e);
     if(!path.length) break;
     const next=path[0];
-    if(!passable(next.x,next.y,e)) break;
+    if(!passable(next.x,next.y,e,e)) break;
     e.x=next.x; e.y=next.y;
     if(tile(e.x,e.y)==="D" && e.kind==="human"){ escapeHuman(e); break; }
   }
@@ -750,9 +766,9 @@ function addAlert(n,reason){
   const map=currentMap();
   if(before<map.guardAt && S.alert>=map.guardAt && !S.guardSpawned) spawnGuard();
   if(before<map.lockAt && S.alert>=map.lockAt && S.lockdown===null){
-    S.lockdown=map.lockTurns;
+    S.lockdown=map.lockTurns+(hasMutation("lockdownDelay")?2:0);
     playSound("warning");
-    log(`⚠️ ${map.lockdownName}まであと${map.lockTurns}ターン！`);
+    log(`⚠️ ${map.lockdownName}まであと${S.lockdown}ターン！`);
   }
   if(reason && n>=7) log(reason);
 }
@@ -770,11 +786,11 @@ function bite(h,byPatient=false,mode="bite"){
   const timer=hasMutation("rapid")?2:3;
   h.state="incubating"; h.timer=timer; h.justBitten=true;
   const bittenName=roleName(h);
-  if(mode==="spore"||mode==="latent"){
-    addEffect(h.x,h.y,"turn",mode==="spore"?"胞子！":"感染！");
+  if(mode==="spore"||mode==="latent"||mode==="outbreak"||mode==="bloater"){
+    addEffect(h.x,h.y,"turn",mode==="spore"?"胞子！":mode==="bloater"?"破裂！":"感染！");
     playSound("turn");
     addAlert(1);
-    log(mode==="spore"?`🍄 胞子が${bittenName}に取りついた。発症まで${timer}ターン。`:`🌫️ 潜伏中の感染が${bittenName}へ広がった。発症まで${timer}ターン。`);
+    log(mode==="spore"?`🍄 胞子が${bittenName}に取りついた。発症まで${timer}ターン。`:mode==="bloater"?`💣 膨張体の破裂で${bittenName}が感染した。発症まで${timer}ターン。`:mode==="outbreak"?`💥 感染爆発で${bittenName}へ広がった。発症まで${timer}ターン。`:`🌫️ 潜伏中の感染が${bittenName}へ広がった。発症まで${timer}ターン。`);
   }else{
     const witnessed=S.humans.some(o=>o!==h&&o.state==="healthy"&&!o.escaped&&dist(o,h)<=4&&los(o,h));
     setNoise(h.x,h.y);
@@ -836,12 +852,14 @@ function showMutationChoices(){
     S.mutationQueue--;
     if(m.id==="thickSkin"){
       S.patient.hp+=3;
-      S.zombies.forEach(z=>z.hp++);
+      S.zombies.forEach(z=>{ z.hp++; z.maxHp=(z.maxHp||z.hp)+1; });
     }
     if(m.id==="rapid"){
       S.humans.forEach(h=>{ if(h.state==="incubating") h.timer=Math.min(h.timer,2); });
     }
     if(m.id==="longCommand" && S.command && S.commandTurns>0) S.commandTurns++;
+    if(m.id==="thickSkin") S.patientMaxHp+=3;
+    if(m.id==="lockdownDelay" && S.lockdown!==null) S.lockdown+=2;
     log(`🧬 変異「${m.name}」を獲得した。`);
     playSound("mutation");
     document.getElementById("mutationModal").classList.remove("show");
@@ -859,10 +877,17 @@ function rollSpecial(h){
   const bonus=hasMutation("abnormalRate")?15:0;
   const base=h.role==="guard"?70:h.role==="staff"?40:12;
   if(Math.random()*100>=Math.min(90,base+bonus)) return null;
-  if(h.role==="guard") return "giant";
-  if(h.role==="staff") return "screamer";
-  const r=Math.random();
-  return r<.45?"runner":r<.8?"spore":"giant";
+  const weights=h.role==="guard"
+    ? [["giant",.50],["bloater",.18],["crawler",.12],["mimic",.20]]
+    : h.role==="staff"
+      ? [["screamer",.38],["mimic",.16],["spore",.14],["crawler",.12],["runner",.10],["bloater",.10]]
+      : [["runner",.26],["spore",.20],["crawler",.16],["mimic",.13],["bloater",.11],["giant",.14]];
+  let r=Math.random();
+  for(const [type,weight] of weights){
+    if(r<weight) return type;
+    r-=weight;
+  }
+  return weights[weights.length-1][0];
 }
 function finishGame(type,reason,resultText){
   if(S.over) return true;
@@ -973,6 +998,7 @@ function reset(mapId=currentMapId){
     resultType:"", resultReason:"", specialsBorn:0,
     trainCountdown:map.trainEvery||0, trainsArrived:0,
     patient:{id:0,kind:"patient",x:start.x,y:start.y,hp:6,ap:3,hidden:false},
+    patientMaxHp:6,
     humans:[], zombies:[]
   };
   const spawnCells=[];
@@ -989,6 +1015,7 @@ function reset(mapId=currentMapId){
     });
   }
   if(bgmStarted||audioCtx) startBgm();
+  initBoard();
   log(`${map.icon} ${map.name}の${start.label}で目覚めた。まずは静かに噛んで回ろう。`);
   if(map.id==="hospital") log("患者は逃げるのが遅いが、看護師の通報が早い。");
   if(map.id==="station") log("7ターンごとに電車が来る。ホームの人間は逃げ、新しい乗客が入る。");
@@ -1013,6 +1040,8 @@ function startMap(mapId){
 
 function initBoard(){
   const board=document.getElementById("board");
+  board.style.gridTemplateColumns=`repeat(${W},1fr)`;
+  board.style.aspectRatio=`${W}/${H}`;
   board.innerHTML="";
   cells=[];
   for(let y=0;y<H;y++){
@@ -1020,6 +1049,7 @@ function initBoard(){
     for(let x=0;x<W;x++){
       const cell=document.createElement("div");
       cell.className="cell";
+      cell.style.fontSize=`clamp(11px,${(88/W).toFixed(2)}vw,25px)`;
       const tileIcon=document.createElement("span"); tileIcon.className="tileIcon";
       const token=document.createElement("span"); token.className="token"; token.style.display="none";
       const badge=document.createElement("span"); badge.className="badge"; badge.style.display="none";
@@ -1289,8 +1319,18 @@ function guardTurn(g){
     addAlert(1);
     log(target.kind==="patient"?`👮 ${roleName(g)}に殴られた！ HP-1`:`👮 ${roleName(g)}がゾンビを殴った。`);
     if(target.kind==="zombie"&&target.hp<=0){
+      const wasBloater=target.special==="bloater";
+      const bx=target.x, by=target.y;
       S.zombies=S.zombies.filter(z=>z!==target);
       log("ゾンビが1体倒された。");
+      if(wasBloater){
+        addEffect(bx,by,"bite","破裂！");
+        playSound("abnormal");
+        addAlert(6,"膨張体が破裂した！");
+        for(const h of S.humans.filter(h=>h.state==="healthy"&&!h.escaped&&dist(h,{x:bx,y:by})<=1)){
+          bite(h,false,"bloater");
+        }
+      }
     }
   }
 }
@@ -1298,10 +1338,24 @@ function humanTurn(h){
   if(h.escaped) return;
   if(h.state==="incubating"){
     if(Math.random()<.3){ addAlert(1); setNoise(h.x,h.y); }
-    fleeToExit(h,currentMap().patientSlow&&h.role==="customer"?1:2);
+    if(hasMutation("camouflage")){
+      const options=DIRS.map(([dx,dy])=>({x:h.x+dx,y:h.y+dy}))
+        .filter(p=>passable(p.x,p.y,h)&&tile(p.x,p.y)!=="D");
+      if(options.length&&Math.random()<.75){
+        const p=options[Math.floor(Math.random()*options.length)];
+        h.x=p.x; h.y=p.y;
+      }
+    }else{
+      fleeToExit(h,currentMap().patientSlow&&h.role==="customer"?1:2);
+    }
     return;
   }
   if(h.role==="guard"){ guardTurn(h); return; }
+  const mimic=S.zombies.find(z=>z.special==="mimic"&&dist(h,z)<=4&&los(h,z));
+  if(mimic&&Math.random()<(h.role==="staff"?.25:.45)){
+    moveToward(h,mimic,1,true);
+    return;
+  }
   const threats=visibleThreats(h);
   const panic=threats.length>0||S.alert>=65;
   const suspicious=S.alert>=35;
@@ -1379,12 +1433,12 @@ function zombieTurn(z){
 function trainEvent(){
   const map=currentMap();
   if(map.id!=="station"||S.over) return;
-  const boarding=S.humans.filter(h=>!h.escaped&&h.state==="healthy"&&h.y>=10);
+  const boarding=S.humans.filter(h=>!h.escaped&&h.state==="healthy"&&h.y>=H-2);
   S.humans=S.humans.filter(h=>!boarding.includes(h));
   let arrivals=0;
   if(S.trainsArrived<2 && S.lockdown===null && S.alert<map.lockAt){
     const spots=[];
-    for(let y=9;y<=10;y++) for(let x=1;x<W-1;x++){
+    for(let y=H-3;y<=H-2;y++) for(let x=1;x<W-1;x++){
       if(tile(x,y)==="P"&&passable(x,y)) spots.push({x,y});
     }
     shuffle(spots);
@@ -1434,11 +1488,17 @@ async function endTurn(){
       S.humans=S.humans.filter(x=>x!==h);
       const special=rollSpecial(h);
       const baseHp=special==="giant"?6:special==="spore"?3:special==="runner"?1:2;
+      const maxHp=baseHp+(hasMutation("thickSkin")?1:0);
       S.zombies.push({
         id:nextId++,kind:"zombie",x:h.x,y:h.y,
-        hp:baseHp+(hasMutation("thickSkin")?1:0),
+        hp:maxHp,maxHp,
         counts:h.counts,special
       });
+      if(hasMutation("outbreak")){
+        for(const target of S.humans.filter(o=>o.state==="healthy"&&!o.escaped&&dist(o,h)<=1)){
+          if(Math.random()<.2) bite(target,false,"outbreak");
+        }
+      }
       if(special) S.specialsBorn++;
       setNoise(h.x,h.y);
       addEffect(h.x,h.y,"turn",special?SPECIALS[special].name+"！":"感染！");
@@ -1491,6 +1551,11 @@ async function endTurn(){
     }else{
       log(`${currentMap().lockdownName}まであと${S.lockdown}ターン。`);
     }
+  }
+  if(hasMutation("regeneration")&&S.turn%4===0&&!S.over){
+    S.patient.hp=Math.min(S.patientMaxHp,S.patient.hp+1);
+    S.zombies.forEach(z=>z.hp=Math.min(z.maxHp||z.hp,z.hp+1));
+    log("♻️ 再生した。患者ゼロと仲間ゾンビのHPが1回復した。");
   }
   S.turn++;
   S.patient.ap=3;
