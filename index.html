@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.4</title>
+<title>患者ゼロ — 試作v0.5</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -75,6 +75,23 @@
   .commands button{min-height:54px; padding:7px 2px;}
   #commandStatus{color:var(--text); font-weight:650;}
   .commands{display:grid; grid-template-columns:repeat(4,1fr); gap:7px;}
+  #mutationList{margin-top:8px; font-size:12px; color:var(--muted); line-height:1.5;}
+  #mutationList b{color:var(--accent);}
+  .modalOverlay{
+    position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    padding:18px; background:rgba(5,8,5,.78); backdrop-filter:blur(3px);
+  }
+  .modalOverlay.show{display:flex;}
+  .mutationCard{
+    width:min(560px,100%); max-height:92vh; overflow:auto; background:#1c2619; border:1px solid #65a30d;
+    border-radius:18px; padding:18px; box-shadow:0 18px 50px rgba(0,0,0,.55);
+  }
+  .mutationCard h2{margin:0 0 4px; font-size:24px;}
+  .mutationCard p{margin:0 0 14px; color:var(--muted); font-size:13px; line-height:1.55;}
+  .mutationChoices{display:grid; gap:9px;}
+  .mutationChoices button{text-align:left; padding:13px 14px; background:#28351f;}
+  .mutationChoices .btnLabel{font-size:17px;}
+  .mutationChoices .btnDesc{font-size:12px; margin-top:4px;}
   #log{min-height:104px; font-size:13px; line-height:1.55;}
   #log div{border-bottom:1px dashed rgba(255,255,255,.08); padding:2px 0;}
   details{font-size:13px; line-height:1.65; color:#dbe5cf;}
@@ -96,6 +113,11 @@
   }
   .token.patient{background:#dcfce7; border-color:#22c55e; box-shadow:0 0 0 2px rgba(34,197,94,.35),0 2px 6px rgba(0,0,0,.5);}
   .token.zombie{background:#365314; border-color:#84cc16;}
+  .token.special{box-shadow:0 0 0 2px rgba(250,204,21,.65),0 2px 6px rgba(0,0,0,.55);}
+  .token.runner{background:#fef9c3; border-color:#eab308;}
+  .token.giant{background:#fee2e2; border-color:#dc2626; transform:scale(1.12);}
+  .token.screamer{background:#fae8ff; border-color:#c026d3;}
+  .token.spore{background:#dcfce7; border-color:#16a34a;}
   .token.incubating{background:#fee2e2; border-color:#ef4444; animation:pulse .8s ease-in-out infinite alternate;}
   .token.guard{background:#dbeafe; border-color:#3b82f6;}
   .token.staff{background:#fef3c7; border-color:#f59e0b;}
@@ -133,7 +155,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.4｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
+  <div class="sub">試作v0.5｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
 
   <section class="panel">
     <div class="stats">
@@ -147,6 +169,7 @@
       <div class="bar"><div id="alertFill"></div></div>
       <b id="alertText">0・通常</b>
     </div>
+    <div id="mutationList">変異：まだない</div>
     <div id="result"></div>
   </section>
 
@@ -188,6 +211,14 @@
     <div id="log"></div>
   </section>
 
+  <div id="mutationModal" class="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="mutationTitle">
+    <div class="mutationCard">
+      <h2 id="mutationTitle">🧬 変異を選べ</h2>
+      <p>感染が広がり、ウイルスが変化した。1つ選ぶと、このプレイ中ずっと有効になる。</p>
+      <div id="mutationChoices" class="mutationChoices"></div>
+    </div>
+  </div>
+
   <section class="panel">
     <details>
       <summary>遊び方・ルール</summary>
@@ -196,6 +227,7 @@
       <p>「隠れる」と隣以外から気づかれなくなる。「叫ぶ」とゾンビが集まってくるが、警戒度が5上がる。</p>
       <p>他のゾンビは半自動で人間を襲う。命令で方向は付けられるが、群れが増えるほど言うことを聞かなくなる。「集まれ」は自分の近くへ、「散れ」は別々の人間へ、「静かに」はその場でほぼ襲わず、「襲え」は2マス追いかける。</p>
       <p>騒ぎが大きくなると警戒度が上がり、警備員が来て、やがてシャッター封鎖が始まる。封鎖前に24人中17人を感染させれば勝ち。患者ゼロが倒れるか、封鎖が完了すれば負け。</p>
+      <p>感染者が3・7・11・15人に達すると変異を1つ選べる。発症時に異常個体になることがあり、🏃疾走体は速く、🦍巨体は硬く、📣叫喚体は群れを呼び、🍄胞子体は隣の人間へ感染を広げる。</p>
       <p>凡例：🧟‍♂️患者ゼロ／🧟ゾンビ／👤客／🧑‍💼店員／🤢潜伏中／👮警備員／🟩入口</p>
     </details>
   </section>
@@ -232,6 +264,28 @@ try{
   animSpeed = localStorage.getItem("patient-zero-speed") || "normal";
 }catch(e){}
 let audioCtx = null;
+let autoEndTimer = null;
+let gameSerial = 0;
+const MUTATION_THRESHOLDS = [3,7,11,15];
+const MUTATIONS = [
+  {id:"rapid", icon:"⏩", name:"急速発症", desc:"潜伏期間が3ターンから2ターンになる"},
+  {id:"latentSpread", icon:"🌫️", name:"潜伏拡散", desc:"潜伏中の人間の隣にいる健康な人間が、毎ターン20%で感染する"},
+  {id:"silentTurn", icon:"🤫", name:"静かな発症", desc:"発症しても警戒度が上がらない"},
+  {id:"control", icon:"🧠", name:"統率", desc:"群れが命令を聞く確率が25%上がる"},
+  {id:"longCommand", icon:"📢", name:"長い号令", desc:"命令の持続が4ターンになる"},
+  {id:"hordeLegs", icon:"🦵", name:"群れの脚", desc:"通常のゾンビが人間を追うとき、30%で2マス移動する"},
+  {id:"thickSkin", icon:"🛡️", name:"厚い皮膚", desc:"患者ゼロのHPが3回復し、仲間ゾンビのHPも1増える"},
+  {id:"mimic", icon:"🫥", name:"擬態", desc:"「隠れる」が行動力を消費しなくなる"},
+  {id:"farHowl", icon:"🌕", name:"遠吠え", desc:"「叫ぶ」で警戒度が上がらなくなる"},
+  {id:"abnormalRate", icon:"🧬", name:"異常発生", desc:"異常個体が生まれる確率が15%上がる"}
+];
+const SPECIALS = {
+  runner:{icon:"🏃", name:"疾走体", desc:"人間を追うとき常に2マス移動する"},
+  giant:{icon:"🦍", name:"巨体", desc:"HPが高いが、発症時に警戒度が大きく上がる"},
+  screamer:{icon:"📣", name:"叫喚体", desc:"毎ターン叫んで群れを呼ぶが、警戒度も上がる"},
+  spore:{icon:"🍄", name:"胞子体", desc:"隣の健康な人間を毎ターン25%で感染させる"}
+};
+function hasMutation(id){ return S && S.mutations.includes(id); }
 function sleep(ms){ return ms>0 ? new Promise(r=>setTimeout(r,ms)) : Promise.resolve(); }
 function playSound(type){
   if(!soundOn) return;
@@ -252,8 +306,8 @@ function addEffect(x,y,type,text=""){
   effects.set(key,{type,text});
   setTimeout(()=>{ if(effects.get(key)?.type===type){ effects.delete(key); render(); } },760);
 }
-function setNoise(x,y){
-  S.noise={x,y,turns:2};
+function setNoise(x,y,turns=2){
+  S.noise={x,y,turns};
 }
 
 function tile(x,y){ return (x<0||y<0||x>=W||y>=H) ? "#" : MAP[y][x]; }
@@ -392,17 +446,79 @@ function spawnGuard(){
   playSound("alert");
   log("👮 警備員が入口に現れた。");
 }
-function bite(h,byPatient=false){
+function bite(h,byPatient=false,mode="bite"){
   if(h.state!=="healthy" || h.escaped) return false;
-  h.state="incubating"; h.timer=3; h.justBitten=true;
-  const witnessed=S.humans.some(o=>o!==h&&o.state==="healthy"&&!o.escaped&&dist(o,h)<=4&&los(o,h));
-  setNoise(h.x,h.y);
-  addEffect(h.x,h.y,"bite","噛！");
-  playSound("bite");
-  addAlert(witnessed?4:1, witnessed?"悲鳴が店内に響いた！":"噛み跡が残った。");
-  log(`${h.role==="guard"?"警備員":h.role==="staff"?"店員":"客"}を噛んだ。発症まで3ターン。`);
+  const timer=hasMutation("rapid")?2:3;
+  h.state="incubating"; h.timer=timer; h.justBitten=true;
+  const roleName=h.role==="guard"?"警備員":h.role==="staff"?"店員":"客";
+  if(mode==="spore"||mode==="latent"){
+    addEffect(h.x,h.y,"turn",mode==="spore"?"胞子！":"感染！");
+    playSound("turn");
+    addAlert(1);
+    log(mode==="spore"?`🍄 胞子が${roleName}に取りついた。発症まで${timer}ターン。`:`🌫️ 潜伏中の感染が${roleName}へ広がった。発症まで${timer}ターン。`);
+  }else{
+    const witnessed=S.humans.some(o=>o!==h&&o.state==="healthy"&&!o.escaped&&dist(o,h)<=4&&los(o,h));
+    setNoise(h.x,h.y);
+    addEffect(h.x,h.y,"bite","噛！");
+    playSound("bite");
+    addAlert(witnessed?4:1, witnessed?"悲鳴が店内に響いた！":"噛み跡が残った。");
+    log(`${roleName}を噛んだ。発症まで${timer}ターン。`);
+  }
+  queueMutations();
   checkEnd();
   return true;
+}
+function queueMutations(){
+  while(S.nextMutationIndex<MUTATION_THRESHOLDS.length &&
+        infectedCount()>=MUTATION_THRESHOLDS[S.nextMutationIndex]){
+    S.mutationQueue++;
+    S.nextMutationIndex++;
+  }
+}
+function showMutationChoices(){
+  if(S.over || S.mutationQueue<=0){
+    S.busy=false;
+    render();
+    return;
+  }
+  S.busy=true;
+  const available=MUTATIONS.filter(m=>!S.mutations.includes(m.id));
+  const choices=shuffle([...available]).slice(0,3);
+  const box=document.getElementById("mutationChoices");
+  box.innerHTML="";
+  for(const m of choices){
+    const b=document.createElement("button");
+    b.innerHTML=`<span class="btnLabel">${m.icon} ${m.name}</span><span class="btnDesc">${m.desc}</span>`;
+    b.addEventListener("click",()=>{
+      S.mutations.push(m.id);
+      S.mutationQueue--;
+      if(m.id==="thickSkin"){
+        S.patient.hp+=3;
+        S.zombies.forEach(z=>z.hp++);
+      }
+      if(m.id==="rapid"){
+        S.humans.forEach(h=>{ if(h.state==="incubating") h.timer=Math.min(h.timer,2); });
+      }
+      if(m.id==="longCommand" && S.command && S.commandTurns>0) S.commandTurns++;
+      log(`🧬 変異「${m.name}」を獲得した。`);
+      playSound("turn");
+      document.getElementById("mutationModal").classList.remove("show");
+      if(S.mutationQueue>0) showMutationChoices();
+      else { S.busy=false; render(); }
+    });
+    box.appendChild(b);
+  }
+  document.getElementById("mutationModal").classList.add("show");
+  render();
+}
+function rollSpecial(h){
+  const bonus=hasMutation("abnormalRate")?15:0;
+  const base=h.role==="guard"?70:h.role==="staff"?40:12;
+  if(Math.random()*100>=Math.min(90,base+bonus)) return null;
+  if(h.role==="guard") return "giant";
+  if(h.role==="staff") return "screamer";
+  const r=Math.random();
+  return r<.45?"runner":r<.8?"spore":"giant";
 }
 function checkEnd(){
   if(S.over) return true;
@@ -427,6 +543,9 @@ function checkEnd(){
   return false;
 }
 function reset(){
+  gameSerial++;
+  if(autoEndTimer){ clearTimeout(autoEndTimer); autoEndTimer=null; }
+  document.getElementById("mutationModal")?.classList.remove("show");
   nextId=1;
   effects.clear();
   lastInfection=0;
@@ -434,6 +553,7 @@ function reset(){
     turn:1, alert:0, command:null, commandTurns:0, commandCd:0,
     noise:null, guardSpawned:false, lockdown:null, shutterClosed:false,
     over:false, result:"", busy:false, logs:[],
+    mutations:[], mutationQueue:0, nextMutationIndex:0,
     patient:{id:0,kind:"patient",x:1,y:1,hp:6,ap:3,hidden:false},
     humans:[], zombies:[]
   };
@@ -491,6 +611,12 @@ function render(){
     infectionEl.classList.remove("pop"); void infectionEl.offsetWidth; infectionEl.classList.add("pop");
   }
   lastInfection=infectionNow;
+  document.getElementById("mutationList").innerHTML=S.mutations.length
+    ? "変異："+S.mutations.map(id=>{
+        const m=MUTATIONS.find(x=>x.id===id);
+        return `<b>${m.icon} ${m.name}</b>`;
+      }).join("／")
+    : "変異：まだない（感染者3人で最初の変異）";
   document.getElementById("alertFill").style.width=S.alert+"%";
   const alertEl=document.getElementById("alertText");
   alertEl.textContent=`${S.alert}・${alertStage()}${S.lockdown!==null&&!S.over?`（封鎖まで${S.lockdown}）`:""}`;
@@ -508,6 +634,10 @@ function render(){
     if(e){
       ui.token.style.display="flex";
       if(e.kind==="patient"){ ui.token.textContent="🧟‍♂️"; ui.token.className="token patient"; }
+      else if(e.kind==="zombie"&&e.special){
+        ui.token.textContent=SPECIALS[e.special].icon;
+        ui.token.className="token zombie special "+e.special;
+      }
       else if(e.kind==="zombie"){ ui.token.textContent="🧟"; ui.token.className="token zombie"; }
       else if(e.state==="incubating"){ ui.token.textContent="🤢"; ui.token.className="token incubating"; }
       else if(e.role==="guard"){ ui.token.textContent="👮"; ui.token.className="token guard"; }
@@ -542,7 +672,7 @@ function render(){
   document.querySelectorAll("[data-dir]").forEach(b=>b.disabled=disabled);
   document.getElementById("hideBtn").disabled=disabled||S.patient.hidden;
   document.getElementById("shoutBtn").disabled=disabled;
-  document.getElementById("endBtn").disabled=S.over||S.busy;
+  document.getElementById("endBtn").disabled=S.over||S.busy||S.patient.ap<=0;
   document.getElementById("soundBtn").textContent=soundOn?"🔊 効果音":"🔇 消音";
   document.querySelectorAll("[data-speed]").forEach(b=>b.classList.toggle("active",b.dataset.speed===animSpeed));
   const commandNames={gather:"集まれ",scatter:"散れ",quiet:"静かに",attack:"襲え"};
@@ -552,7 +682,7 @@ function render(){
   else if(S.command&&S.commandTurns>0) commandStatus.textContent=`「${commandNames[S.command]}」あと${S.commandTurns}ターン`;
   else if(S.commandCd>0) commandStatus.textContent=`再使用まであと${S.commandCd}ターン`;
   else if(S.patient.ap<=0) commandStatus.textContent="行動力が足りない";
-  else commandStatus.textContent="命令できる（行動力1・3ターン有効。数が増えるほど聞かなくなる）";
+  else commandStatus.textContent=`命令できる（行動力1・${hasMutation("longCommand")?4:3}ターン有効。数が増えるほど聞かなくなる）`;
   document.querySelectorAll("[data-command]").forEach(b=>{
     b.disabled=disabled||S.commandCd>0||S.zombies.length===0;
     const active=S.command===b.dataset.command&&S.commandTurns>0;
@@ -562,6 +692,14 @@ function render(){
 function spendAp(){
   S.patient.ap--;
   render();
+  if(S.patient.ap<=0 && !S.over && !S.busy){
+    const serial=gameSerial;
+    if(autoEndTimer) clearTimeout(autoEndTimer);
+    autoEndTimer=setTimeout(()=>{
+      autoEndTimer=null;
+      if(serial===gameSerial && !S.over && !S.busy && S.patient.ap<=0) endTurn();
+    },400);
+  }
 }
 function invalidMove(button,message){
   log(message);
@@ -612,22 +750,23 @@ document.getElementById("hideBtn").addEventListener("click",()=>{
   if(S.patient.ap<=0||S.over||S.busy) return;
   S.patient.hidden=true;
   log("物陰に潜んだ。見つかりにくくなった。");
-  spendAp();
+  if(hasMutation("mimic")) render();
+  else spendAp();
 });
 document.getElementById("shoutBtn").addEventListener("click",()=>{
   if(S.patient.ap<=0||S.over||S.busy) return;
   S.patient.hidden=false;
-  setNoise(S.patient.x,S.patient.y);
+  setNoise(S.patient.x,S.patient.y,hasMutation("farHowl")?3:2);
   addEffect(S.patient.x,S.patient.y,"shout","ギャア！");
   playSound("shout");
-  addAlert(5,"患者ゼロの叫びが響いた。");
-  log("叫んだ。ゾンビが集まってくるが、警戒度も上がった。");
+  if(!hasMutation("farHowl")) addAlert(5,"患者ゼロの叫びが響いた。");
+  log(hasMutation("farHowl")?"遠吠えした。ゾンビが集まってくる。":"叫んだ。ゾンビが集まってくるが、警戒度も上がった。");
   spendAp();
 });
 document.querySelectorAll("[data-command]").forEach(b=>{
   b.addEventListener("click",()=>{
     if(S.patient.ap<=0||S.over||S.busy||S.commandCd>0) return;
-    S.command=b.dataset.command; S.commandTurns=3; S.commandCd=3;
+    S.command=b.dataset.command; S.commandTurns=hasMutation("longCommand")?4:3; S.commandCd=3;
     const names={gather:"集まれ",scatter:"散れ",quiet:"静かにしろ",attack:"襲え"};
     log(`群れに「${names[S.command]}」と命じた。`);
     spendAp();
@@ -706,9 +845,23 @@ function zombieTurn(z){
   const healthy=S.humans.filter(h=>h.state==="healthy"&&!h.escaped);
   if(!healthy.length) return;
   const adjacent=healthy.find(h=>dist(z,h)<=1);
-  const obedience=Math.max(45,95-S.zombies.length*3);
+  const obedience=Math.min(100,Math.max(45,95-S.zombies.length*3)+(hasMutation("control")?25:0));
   const obey=!S.command||S.commandTurns<=0||Math.random()*100<obedience;
   const command=obey?S.command:null;
+
+  if(z.special==="screamer"){
+    setNoise(z.x,z.y);
+    addEffect(z.x,z.y,"shout","ギャア！");
+    addAlert(1);
+    log("📣 叫喚体が叫んだ。群れが引き寄せられる。");
+  }
+  if(z.special==="spore"){
+    const targets=S.humans.filter(h=>h.state==="healthy"&&!h.escaped&&dist(z,h)<=1);
+    for(const h of targets){
+      if(Math.random()<.25) bite(h,false,"spore");
+    }
+    if(checkEnd()) return;
+  }
 
   if(command==="quiet"){
     if(adjacent&&Math.random()<.3) bite(adjacent);
@@ -733,15 +886,30 @@ function zombieTurn(z){
     if(dist(z,near)<=6) target=near;
     else { moveToward(z,S.noise,1,false); return; }
   }
-  if(target) moveToward(z,target,command==="attack"?2:1,true);
+  let speed=command==="attack"?2:1;
+  if(z.special==="runner") speed=Math.max(speed,command==="attack"?3:2);
+  else if(hasMutation("hordeLegs") && command!=="attack" && Math.random()<.3) speed=2;
+  if(target) moveToward(z,target,speed,true);
   const after=healthy.find(h=>h.state==="healthy"&&dist(z,h)<=1);
   if(after) bite(after);
 }
 async function endTurn(){
   if(S.over||S.busy) return;
+  if(autoEndTimer){ clearTimeout(autoEndTimer); autoEndTimer=null; }
   S.busy=true; render();
   const stepDelay=animSpeed==="off"?0:animSpeed==="fast"?12:38;
   await sleep(stepDelay);
+
+  if(hasMutation("latentSpread")){
+    const carriers=S.humans.filter(h=>h.state==="incubating"&&!h.escaped);
+    for(const carrier of carriers){
+      const targets=S.humans.filter(h=>h.state==="healthy"&&!h.escaped&&dist(carrier,h)<=1);
+      for(const h of targets){
+        if(Math.random()<.2) bite(h,false,"latent");
+      }
+    }
+    if(checkEnd()){ S.busy=false; render(); return; }
+  }
 
   // 潜伏期間。噛まれたターンは数えない。
   for(const h of [...S.humans]){
@@ -750,12 +918,20 @@ async function endTurn(){
     h.timer--;
     if(h.timer<=0){
       S.humans=S.humans.filter(x=>x!==h);
-      S.zombies.push({id:nextId++,kind:"zombie",x:h.x,y:h.y,hp:2,counts:h.counts});
+      const special=rollSpecial(h);
+      const baseHp=special==="giant"?6:special==="spore"?3:special==="runner"?1:2;
+      S.zombies.push({
+        id:nextId++,kind:"zombie",x:h.x,y:h.y,
+        hp:baseHp+(hasMutation("thickSkin")?1:0),
+        counts:h.counts,special
+      });
       setNoise(h.x,h.y);
-      addEffect(h.x,h.y,"turn","感染！");
+      addEffect(h.x,h.y,"turn",special?SPECIALS[special].name+"！":"感染！");
       playSound("turn");
-      addAlert(5);
-      log("🧟 感染者が発症した！");
+      if(!hasMutation("silentTurn")) addAlert(special==="giant"?8:special==="screamer"?6:5);
+      if(special) log(`${SPECIALS[special].icon} 異常個体「${SPECIALS[special].name}」が生まれた！ ${SPECIALS[special].desc}。`);
+      else log("🧟 感染者が発症した！");
+      queueMutations();
     }
   }
   S.humans=S.humans.filter(h=>!h.escaped);
@@ -793,8 +969,17 @@ async function endTurn(){
   }
   S.turn++;
   S.patient.ap=3;
+  queueMutations();
+  if(checkEnd()){
+    S.busy=false;
+    render();
+    return;
+  }
+  if(S.mutationQueue>0){
+    showMutationChoices();
+    return;
+  }
   S.busy=false;
-  checkEnd();
   render();
 }
 initBoard();
