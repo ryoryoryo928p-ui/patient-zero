@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.7</title>
+<title>患者ゼロ — 試作v0.8</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -82,6 +82,26 @@
     padding:18px; background:rgba(5,8,5,.78); backdrop-filter:blur(3px);
   }
   .modalOverlay.show{display:flex;}
+  .titleScreen{
+    position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+    padding:16px; background:radial-gradient(circle at 50% 0%, #2b3a24 0, rgba(8,12,7,.96) 62%);
+  }
+  .titleScreen.show{display:flex;}
+  .titleCard{width:min(620px,100%); max-height:94vh; overflow:auto; text-align:center; padding:8px 2px;}
+  .titleLogo{font-size:64px; line-height:1; filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));}
+  .titleCard h2{margin:4px 0 2px; font-size:52px; letter-spacing:.14em; color:var(--accent); text-shadow:0 4px 0 #243b12,0 8px 22px rgba(0,0,0,.6);}
+  .titleLead{margin:0 0 16px; color:#dbe5cf; font-size:14px; line-height:1.6;}
+  .mapChoices{display:grid; gap:10px; text-align:left;}
+  .mapChoices button{padding:14px 15px; background:rgba(35,45,32,.96);}
+  .mapChoices .btnLabel{font-size:20px;}
+  .mapChoices .btnDesc{font-size:12px; margin-top:4px; line-height:1.5;}
+  .titleMeta{display:flex; justify-content:center; gap:8px; margin-top:12px;}
+  .titleMeta button{padding:9px 14px;}
+  .titleCard details{text-align:left; margin-top:14px; background:rgba(26,33,24,.9); border:1px solid var(--line); border-radius:12px; padding:10px 12px;}
+  .platform{background:repeating-linear-gradient(90deg,#3a3f35 0 12px,#343a31 12px 24px);}
+  .train{background:#1f2937; color:#93c5fd;}
+  .restartRow{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;}
+  @media (max-width:430px){.titleCard h2{font-size:42px}.titleLogo{font-size:52px}}
   .mutationCard{
     width:min(560px,100%); max-height:92vh; overflow:auto; background:#1c2619; border:1px solid #65a30d;
     border-radius:18px; padding:18px; box-shadow:0 18px 50px rgba(0,0,0,.55);
@@ -175,7 +195,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.7｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
+  <div class="sub">試作v0.8｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
@@ -193,7 +213,7 @@
     <div id="result"></div>
   </section>
 
-  <div id="board" aria-label="スーパーのマップ"></div>
+  <div id="board" aria-label="ゲームマップ"></div>
 
   <section class="panel">
     <div class="controlDeck">
@@ -224,12 +244,36 @@
       <button data-speed="fast">演出：高速</button>
       <button data-speed="off">演出：なし</button>
     </div>
-    <button id="restartBtn" style="width:100%; margin-top:8px">最初からやり直す</button>
+    <div class="restartRow">
+      <button id="restartBtn">最初からやり直す</button>
+      <button id="titleBtn">タイトルへ戻る</button>
+    </div>
   </section>
 
   <section class="panel">
     <div id="log"></div>
   </section>
+
+  <div id="titleScreen" class="titleScreen show" role="dialog" aria-modal="true" aria-labelledby="gameTitle">
+    <div class="titleCard">
+      <div class="titleLogo">🧟‍♂️</div>
+      <h2 id="gameTitle">患者ゼロ</h2>
+      <p class="titleLead">あなたは最初のゾンビ。潜伏期間を使って感染を広げ、封鎖前に感染率70%を目指せ。<br>開始場所は毎回ランダムに決まる。</p>
+      <div class="mapChoices">
+        <button data-map="supermarket"><span class="btnLabel">🛒 スーパー</span><span class="btnDesc">難易度：普通／24人（店員4・客20）<br>棚とレジの標準マップ。まずはここから。</span></button>
+        <button data-map="hospital"><span class="btnLabel">🏥 病院</span><span class="btnDesc">難易度：やや難／19人（看護師4・患者15）<br>患者は逃げるのが遅いが、看護師の通報が早い。</span></button>
+        <button data-map="station"><span class="btnLabel">🚉 駅</span><span class="btnDesc">難易度：やや難／26人（駅員4・乗客22）<br>人が多く広い。7ターンごとに電車が来て、ホームの人が逃げ、新しい乗客が入る。</span></button>
+      </div>
+      <div class="titleMeta"><button id="titleSoundBtn">🔊 効果音</button></div>
+      <details>
+        <summary>遊び方</summary>
+        <p>十字キーで移動し、その方向に人間がいれば噛む。行動力は1ターンに3。</p>
+        <p>噛まれた人間は3ターン後に発症する。噛んで逃がすと、離れた場所で発症して感染が広がりやすい。</p>
+        <p>他のゾンビは半自動で襲う。「集まれ／散れ／静かに／襲え」で命令できるが、群れが増えるほど聞かなくなる。</p>
+        <p>警戒度が上がると警備員が現れ、やがて封鎖が始まる。感染者が3・7・11・15人に達すると変異を選べる。</p>
+      </details>
+    </div>
+  </div>
 
   <div id="mutationModal" class="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="mutationTitle">
     <div class="mutationCard">
@@ -257,6 +301,7 @@
       <div id="resultMutations" class="resultMutations"></div>
       <div class="resultButtons">
         <button id="resultRestartBtn" class="primary">もう一度遊ぶ</button>
+        <button id="resultTitleBtn">タイトルへ戻る</button>
         <button id="resultCloseBtn">盤面を見る</button>
       </div>
     </div>
@@ -269,31 +314,110 @@
       <p>噛まれた人間は3ターン後にゾンビ化する。その間は逃げ回るので、噛んで逃がすと離れた場所で発症して感染が広がりやすい。</p>
       <p>「隠れる」と隣以外から気づかれなくなる。「叫ぶ」とゾンビが集まってくるが、警戒度が5上がる。</p>
       <p>他のゾンビは半自動で人間を襲う。命令で方向は付けられるが、群れが増えるほど言うことを聞かなくなる。「集まれ」は自分の近くへ、「散れ」は別々の人間へ、「静かに」はその場でほぼ襲わず、「襲え」は2マス追いかける。</p>
-      <p>騒ぎが大きくなると警戒度が上がり、警備員が来て、やがてシャッター封鎖が始まる。封鎖前に24人中17人を感染させれば勝ち。患者ゼロが倒れるか、封鎖が完了すれば負け。</p>
+      <p>騒ぎが大きくなると警戒度が上がり、警備員が来て、やがて封鎖が始まる。封鎖前に感染率70%へ達すれば勝ち。患者ゼロが倒れるか、封鎖が完了すれば負け。</p>
+      <p>病院では患者が逃げるのが遅い代わりに、看護師の通報が早い。駅では6ターンごとに電車が来て、ホームの人間が逃げ、新しい乗客が入ってくる。</p>
       <p>感染者が3・7・11・15人に達すると変異を1つ選べる。発症時に異常個体になることがあり、🏃疾走体は速く、🦍巨体は硬く、📣叫喚体は群れを呼び、🍄胞子体は隣の人間へ感染を広げる。</p>
-      <p>凡例：🧟‍♂️患者ゼロ／🧟ゾンビ／👤客／🧑‍💼店員／🤢潜伏中／👮警備員／🟩入口</p>
+      <p>凡例：🧟‍♂️患者ゼロ／🧟ゾンビ／🤢潜伏中／👮警備員／🟩出口</p>
     </details>
   </section>
 </main>
 
 <script>
 "use strict";
-const MAP = [
-  "#################",
-  "#BBB..SSS...SSS.#",
-  "#B....SSS...SSS.#",
-  "#....SSS....SSS.#",
-  "#...............#",
-  "#.SSS...RRR...S.#",
-  "#.SSS...RRR...S.#",
-  "#...............#",
-  "#.SSS....SSS....#",
-  "#.SSS....SSS....#",
-  "#...............#",
-  "########DDD######"
-];
-const W = MAP[0].length, H = MAP.length;
-const TOTAL = 24, WIN_COUNT = Math.ceil(TOTAL * 0.7);
+const MAPS = {
+  supermarket:{
+    id:"supermarket", name:"スーパー", icon:"🛒", place:"スーパー",
+    total:24, staff:4, guardAt:60, lockAt:85, lockTurns:6,
+    staffName:"店員", customerName:"客", guardName:"警備員",
+    staffIcon:"🧑‍💼", customerIcon:"👤", lockdownName:"シャッター封鎖",
+    callChance:.3, callAlert:2, spawnDist:5,
+    tileIcons:{S:"▦",R:"▣"},
+    starts:[
+      {x:1,y:1,label:"バックヤード"},{x:15,y:1,label:"倉庫"},
+      {x:1,y:10,label:"トイレ付近"},{x:15,y:10,label:"駐車場側入口"}
+    ],
+    guardSpots:[{x:9,y:10},{x:8,y:10},{x:10,y:10},{x:9,y:9}],
+    layout:[
+      "#################",
+      "#BBB..SSS...SSS.#",
+      "#B....SSS...SSS.#",
+      "#....SSS....SSS.#",
+      "#...............#",
+      "#.SSS...RRR...S.#",
+      "#.SSS...RRR...S.#",
+      "#...............#",
+      "#.SSS....SSS....#",
+      "#.SSS....SSS....#",
+      "#...............#",
+      "########DDD######"
+    ]
+  },
+  hospital:{
+    id:"hospital", name:"病院", icon:"🏥", place:"病院",
+    total:19, staff:4, guardAt:60, lockAt:85, lockTurns:6,
+    staffName:"看護師", customerName:"患者", guardName:"警備員",
+    staffIcon:"🧑‍⚕️", customerIcon:"🤒", lockdownName:"病棟封鎖",
+    callChance:.4, callAlert:2, spawnDist:4, patientSlow:true,
+    tileIcons:{S:"🛏️",R:"✚"},
+    starts:[
+      {x:1,y:1,label:"霊安室"},{x:15,y:1,label:"空き病室"},
+      {x:1,y:10,label:"倉庫"},{x:15,y:10,label:"救急入口付近"}
+    ],
+    guardSpots:[{x:8,y:6},{x:7,y:6},{x:9,y:6},{x:8,y:7}],
+    layout:[
+      "#################",
+      "#B..#...#...#..B#",
+      "#.S.#.S.#.S.#.S.#",
+      "#...#...#...#...#",
+      "#..#..#..#..#...#",
+      "#......RRR......#",
+      "#...............#",
+      "#..#..#..#..#...#",
+      "#...#...#...#...#",
+      "#.S.#.S.#.S.#.S.#",
+      "#B..#...#...#..B#",
+      "#######DDD#######"
+    ]
+  },
+  station:{
+    id:"station", name:"駅", icon:"🚉", place:"駅",
+    total:26, staff:4, guardAt:55, lockAt:85, lockTurns:6, alertRate:.9,
+    staffName:"駅員", customerName:"乗客", guardName:"警備員",
+    staffIcon:"🧑‍✈️", customerIcon:"👤", lockdownName:"改札封鎖",
+    callChance:.3, callAlert:2, spawnDist:5, trainEvery:7,
+    tileIcons:{S:"▦",R:"▣",T:"🚃"},
+    starts:[
+      {x:1,y:1,label:"トイレ付近"},{x:8,y:1,label:"改札裏"},
+      {x:15,y:1,label:"清掃員室"},{x:1,y:10,label:"ホームの端"},
+      {x:15,y:10,label:"ホームの端"}
+    ],
+    guardSpots:[{x:8,y:7},{x:7,y:7},{x:9,y:7},{x:8,y:8}],
+    layout:[
+      "##DDD############",
+      "#...............#",
+      "#.SS...RRR...SS.#",
+      "#...............#",
+      "#..SS.......SS..#",
+      "#...............#",
+      "#.RRR...S...RRR.#",
+      "#...............#",
+      "#...............#",
+      "#PPPPPPPPPPPPPPP#",
+      "#PPPPPPPPPPPPPPP#",
+      "####TTT###TTT####"
+    ]
+  }
+};
+let currentMapId = "supermarket";
+let MAP = MAPS[currentMapId].layout;
+let W = MAP[0].length, H = MAP.length;
+let TOTAL = MAPS[currentMapId].total;
+let WIN_COUNT = Math.ceil(TOTAL * 0.7);
+function currentMap(){ return MAPS[currentMapId]; }
+function roleName(h){
+  const m=currentMap();
+  return h.role==="guard"?m.guardName:h.role==="staff"?m.staffName:m.customerName;
+}
 const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
 let S;
 let nextId = 1;
@@ -389,7 +513,7 @@ function entityAt(x,y){
 }
 function passable(x,y,ignore=null){
   const t=tile(x,y);
-  if(t==="#"||t==="S"||t==="R") return false;
+  if(t==="#"||t==="S"||t==="R"||t==="T") return false;
   if(t==="D" && S.shutterClosed) return false;
   const e=entityAt(x,y);
   return !e || e===ignore;
@@ -405,7 +529,7 @@ function los(a,b){
     if(e2<dx){err+=dx;y+=sy;}
     if(x===b.x&&y===b.y) break;
     const t=tile(x,y);
-    if(t==="#"||t==="S"||t==="R") return false;
+    if(t==="#"||t==="S"||t==="R"||t==="T") return false;
   }
   return true;
 }
@@ -465,7 +589,11 @@ function moveAway(e,threats,speed=1){
     if(tile(e.x,e.y)==="D" && e.kind==="human"){ escapeHuman(e); break; }
   }
 }
-function exits(){ return [{x:8,y:11},{x:9,y:11},{x:10,y:11}]; }
+function exits(){
+  const list=[];
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(tile(x,y)==="D") list.push({x,y});
+  return list;
+}
 function fleeToExit(e,speed){
   const threats=[S.patient,...S.zombies];
   for(let i=0;i<speed;i++){
@@ -487,49 +615,51 @@ function fleeToExit(e,speed){
 function escapeHuman(h){
   if(h.escaped) return;
   h.escaped=true;
-  log(`${h.role==="staff"?"店員":h.role==="guard"?"警備員":"客"}が入口から逃げた。`);
+  log(`${roleName(h)}が出口から逃げた。`);
 }
 function infectedCount(){
   return S.humans.filter(h=>h.counts && h.state==="incubating").length +
          S.zombies.filter(z=>z.counts).length;
 }
 function addAlert(n,reason){
+  if(n>0 && currentMap().alertRate) n=Math.max(1,Math.round(n*currentMap().alertRate));
   const before=S.alert;
   S.alert=Math.min(100,S.alert+n);
-  if(before<60 && S.alert>=60 && !S.guardSpawned) spawnGuard();
-  if(before<85 && S.alert>=85 && S.lockdown===null){
-    S.lockdown=6;
+  const map=currentMap();
+  if(before<map.guardAt && S.alert>=map.guardAt && !S.guardSpawned) spawnGuard();
+  if(before<map.lockAt && S.alert>=map.lockAt && S.lockdown===null){
+    S.lockdown=map.lockTurns;
     playSound("warning");
-    log("⚠️ シャッター封鎖まであと6ターン！");
+    log(`⚠️ ${map.lockdownName}まであと${map.lockTurns}ターン！`);
   }
   if(reason && n>=7) log(reason);
 }
 function spawnGuard(){
   S.guardSpawned=true;
-  const spot=[{x:9,y:10},{x:8,y:10},{x:10,y:10},{x:9,y:9}].find(p=>passable(p.x,p.y));
+  const spot=currentMap().guardSpots.find(p=>passable(p.x,p.y));
   if(!spot) return;
   S.humans.push({id:nextId++,kind:"human",role:"guard",x:spot.x,y:spot.y,state:"healthy",timer:0,hp:3,counts:false,escaped:false,callCd:0});
   addEffect(spot.x,spot.y,"shout","警備員！");
   playSound("warning");
-  log("👮 警備員が入口に現れた。");
+  log(`👮 ${currentMap().guardName}が現れた。`);
 }
 function bite(h,byPatient=false,mode="bite"){
   if(h.state!=="healthy" || h.escaped) return false;
   const timer=hasMutation("rapid")?2:3;
   h.state="incubating"; h.timer=timer; h.justBitten=true;
-  const roleName=h.role==="guard"?"警備員":h.role==="staff"?"店員":"客";
+  const bittenName=roleName(h);
   if(mode==="spore"||mode==="latent"){
     addEffect(h.x,h.y,"turn",mode==="spore"?"胞子！":"感染！");
     playSound("turn");
     addAlert(1);
-    log(mode==="spore"?`🍄 胞子が${roleName}に取りついた。発症まで${timer}ターン。`:`🌫️ 潜伏中の感染が${roleName}へ広がった。発症まで${timer}ターン。`);
+    log(mode==="spore"?`🍄 胞子が${bittenName}に取りついた。発症まで${timer}ターン。`:`🌫️ 潜伏中の感染が${bittenName}へ広がった。発症まで${timer}ターン。`);
   }else{
     const witnessed=S.humans.some(o=>o!==h&&o.state==="healthy"&&!o.escaped&&dist(o,h)<=4&&los(o,h));
     setNoise(h.x,h.y);
     addEffect(h.x,h.y,"bite","噛！");
     playSound("bite");
-    addAlert(witnessed?4:1, witnessed?"悲鳴が店内に響いた！":"噛み跡が残った。");
-    log(`${roleName}を噛んだ。発症まで${timer}ターン。`);
+    addAlert(witnessed?4:1, witnessed?"悲鳴が響いた！":"噛み跡が残った。");
+    log(`${bittenName}を噛んだ。発症まで${timer}ターン。`);
   }
   queueMutations();
   checkEnd();
@@ -647,8 +777,10 @@ function showResult(){
       }).join("／")
     : "変異：なし";
   const restartBtn=document.getElementById("resultRestartBtn");
+  const titleBtn=document.getElementById("resultTitleBtn");
   const closeBtn=document.getElementById("resultCloseBtn");
   restartBtn.disabled=true;
+  titleBtn.disabled=true;
   closeBtn.disabled=true;
   document.getElementById("resultModal").classList.add("show");
   playSound(clear?"clear":"over");
@@ -656,6 +788,7 @@ function showResult(){
   setTimeout(()=>{
     if(serial!==gameSerial || !S.over) return;
     restartBtn.disabled=false;
+    titleBtn.disabled=false;
     closeBtn.disabled=false;
   },800);
 }
@@ -665,8 +798,8 @@ function checkEnd(){
   if(infected>=WIN_COUNT){
     return finishGame(
       "clear",
-      `感染率${Math.round(infected/TOTAL*100)}%に達し、スーパーは陥落した。`,
-      `🎉 感染率${Math.round(infected/TOTAL*100)}%！ スーパーは陥落した。`
+      `感染率${Math.round(infected/TOTAL*100)}%に達し、${currentMap().place}は陥落した。`,
+      `🎉 感染率${Math.round(infected/TOTAL*100)}%！ ${currentMap().place}は陥落した。`
     );
   }
   if(S.patient.hp<=0){
@@ -687,45 +820,69 @@ function checkEnd(){
   if(S.shutterClosed){
     return finishGame(
       "over",
-      "シャッター封鎖が完了した。",
-      "🔒 シャッターが閉まった。封鎖完了。"
+      `${currentMap().lockdownName}が完了した。`,
+      `🔒 ${currentMap().lockdownName}が完了した。`
     );
   }
   return false;
 }
-function reset(){
+function reset(mapId=currentMapId){
+  currentMapId=MAPS[mapId]?mapId:"supermarket";
+  const map=currentMap();
+  MAP=map.layout; W=MAP[0].length; H=MAP.length;
+  TOTAL=map.total; WIN_COUNT=Math.ceil(TOTAL*0.7);
   gameSerial++;
   if(autoEndTimer){ clearTimeout(autoEndTimer); autoEndTimer=null; }
   if(resultTimer){ clearTimeout(resultTimer); resultTimer=null; }
+  document.getElementById("titleScreen")?.classList.remove("show");
   document.getElementById("mutationModal")?.classList.remove("show");
   document.getElementById("resultModal")?.classList.remove("show");
   nextId=1;
   effects.clear();
   lastInfection=0;
+  const start=map.starts[Math.floor(Math.random()*map.starts.length)];
   S={
+    mapId:currentMapId, startLabel:start.label,
     turn:1, alert:0, command:null, commandTurns:0, commandCd:0,
     noise:null, guardSpawned:false, lockdown:null, shutterClosed:false,
     over:false, result:"", busy:false, logs:[],
     mutations:[], mutationQueue:0, nextMutationIndex:0,
     resultType:"", resultReason:"", specialsBorn:0,
-    patient:{id:0,kind:"patient",x:1,y:1,hp:6,ap:3,hidden:false},
+    trainCountdown:map.trainEvery||0, trainsArrived:0,
+    patient:{id:0,kind:"patient",x:start.x,y:start.y,hp:6,ap:3,hidden:false},
     humans:[], zombies:[]
   };
-  const cells=[];
-  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){
+  const spawnCells=[];
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
     const t=tile(x,y);
-    if(t==="." && dist({x,y},S.patient)>5) cells.push({x,y});
+    if(t==="." && dist({x,y},S.patient)>map.spawnDist) spawnCells.push({x,y});
   }
-  shuffle(cells);
+  shuffle(spawnCells);
   for(let i=0;i<TOTAL;i++){
-    const p=cells[i];
+    const p=spawnCells[i];
     S.humans.push({
-      id:nextId++,kind:"human",role:i<4?"staff":"customer",x:p.x,y:p.y,
+      id:nextId++,kind:"human",role:i<map.staff?"staff":"customer",x:p.x,y:p.y,
       state:"healthy",timer:0,hp:2,counts:true,escaped:false,callCd:0
     });
   }
-  log("バックヤードから侵入した。まずは静かに噛んで回ろう。");
+  log(`${map.icon} ${map.name}の${start.label}で目覚めた。まずは静かに噛んで回ろう。`);
+  if(map.id==="hospital") log("患者は逃げるのが遅いが、看護師の通報が早い。");
+  if(map.id==="station") log("7ターンごとに電車が来る。ホームの人間は逃げ、新しい乗客が入る。");
   render();
+}
+function showTitle(){
+  gameSerial++;
+  if(autoEndTimer){ clearTimeout(autoEndTimer); autoEndTimer=null; }
+  if(resultTimer){ clearTimeout(resultTimer); resultTimer=null; }
+  document.getElementById("mutationModal")?.classList.remove("show");
+  document.getElementById("resultModal")?.classList.remove("show");
+  document.getElementById("titleScreen")?.classList.add("show");
+  if(S) S.busy=true;
+  render();
+}
+function startMap(mapId){
+  reset(mapId);
+  playSound("command");
 }
 
 function initBoard(){
@@ -749,12 +906,17 @@ function initBoard(){
   }
 }
 function alertStage(){
-  if(S.alert>=85) return "封鎖準備";
-  if(S.alert>=60) return "警戒";
+  const map=currentMap();
+  if(S.alert>=map.lockAt) return "封鎖準備";
+  if(S.alert>=map.guardAt) return "警戒";
   if(S.alert>=35) return "不審";
   return "通常";
 }
 function render(){
+  const map=currentMap();
+  document.getElementById("mapInfo").textContent=
+    `${map.icon} ${map.name}｜開始：${S.startLabel}｜封鎖前に感染率70%（${WIN_COUNT}/${TOTAL}人）`+
+    (map.id==="station"?`｜次の電車まで${S.trainCountdown}ターン`:"");
   document.getElementById("turn").textContent=S.turn;
   document.getElementById("ap").textContent="●".repeat(S.patient.ap)+"○".repeat(3-S.patient.ap);
   document.getElementById("hp").textContent=Math.max(0,S.patient.hp);
@@ -774,7 +936,7 @@ function render(){
   document.getElementById("alertFill").style.width=S.alert+"%";
   const alertEl=document.getElementById("alertText");
   alertEl.textContent=`${S.alert}・${alertStage()}${S.lockdown!==null&&!S.over?`（封鎖まで${S.lockdown}）`:""}`;
-  alertEl.style.color=S.alert>=85?"var(--danger)":S.alert>=60?"var(--warn)":S.alert>=35?"#fde68a":"var(--text)";
+  alertEl.style.color=S.alert>=map.lockAt?"var(--danger)":S.alert>=map.guardAt?"var(--warn)":S.alert>=35?"#fde68a":"var(--text)";
   const result=document.getElementById("result");
   result.textContent=S.result;
   result.className=S.result.startsWith("🎉")?"win":S.result?"lose":"";
@@ -782,8 +944,8 @@ function render(){
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){
     const ui=cells[y][x];
     const t=tile(x,y);
-    let cls="cell "+(t==="#"?"wall":t==="S"?"shelf":t==="R"?"register":t==="D"?"exit":t==="B"?"back":"floor");
-    ui.tileIcon.textContent=t==="S"?"▦":t==="R"?"▣":t==="D"?(S.shutterClosed?"🔒":"⬆"):"";
+    let cls="cell "+(t==="#"?"wall":t==="S"?"shelf":t==="R"?"register":t==="D"?"exit":t==="B"?"back":t==="P"?"platform":t==="T"?"train":"floor");
+    ui.tileIcon.textContent=t==="D"?(S.shutterClosed?"🔒":"⬆"):(map.tileIcons[t]||"");
     const e=entityAt(x,y);
     if(e){
       ui.token.style.display="flex";
@@ -795,8 +957,8 @@ function render(){
       else if(e.kind==="zombie"){ ui.token.textContent="🧟"; ui.token.className="token zombie"; }
       else if(e.state==="incubating"){ ui.token.textContent="🤢"; ui.token.className="token incubating"; }
       else if(e.role==="guard"){ ui.token.textContent="👮"; ui.token.className="token guard"; }
-      else if(e.role==="staff"){ ui.token.textContent="🧑‍💼"; ui.token.className="token staff"; }
-      else { ui.token.textContent="👤"; ui.token.className="token"; }
+      else if(e.role==="staff"){ ui.token.textContent=map.staffIcon; ui.token.className="token staff"; }
+      else { ui.token.textContent=map.customerIcon; ui.token.className="token"; }
       if(e.kind==="human"&&e.state==="incubating"){
         ui.badge.style.display="flex"; ui.badge.textContent=e.timer;
       }else ui.badge.style.display="none";
@@ -828,6 +990,8 @@ function render(){
   document.getElementById("shoutBtn").disabled=disabled;
   document.getElementById("endBtn").disabled=S.over||S.busy||S.patient.ap<=0;
   document.getElementById("soundBtn").textContent=soundOn?"🔊 効果音":"🔇 消音";
+  const titleSoundBtn=document.getElementById("titleSoundBtn");
+  if(titleSoundBtn) titleSoundBtn.textContent=soundOn?"🔊 効果音":"🔇 消音";
   document.querySelectorAll("[data-speed]").forEach(b=>b.classList.toggle("active",b.dataset.speed===animSpeed));
   const commandNames={gather:"集まれ",scatter:"散れ",quiet:"静かに",attack:"襲え"};
   const commandDescs={gather:"自分の近くへ",scatter:"別々の人間を狙う",quiet:"その場でほぼ襲わない",attack:"2マス追いかける"};
@@ -879,7 +1043,7 @@ function moveOrBite(dx,dy,button=null){
   }
   if(e){ invalidMove(button,"そこには仲間のゾンビがいる。"); return; }
   if(tile(x,y)==="D"){ invalidMove(button,"入口から出たら感染は広がらない。"); return; }
-  if(!passable(x,y,S.patient)){ invalidMove(button,"棚や壁は通れない。"); return; }
+  if(!passable(x,y,S.patient)){ invalidMove(button,"そこは通れない。"); return; }
   S.patient.x=x; S.patient.y=y; S.patient.hidden=false;
   playSound("move");
   spendAp();
@@ -930,17 +1094,24 @@ document.querySelectorAll("[data-command]").forEach(b=>{
     spendAp();
   });
 });
-document.getElementById("restartBtn").addEventListener("click",reset);
-document.getElementById("resultRestartBtn").addEventListener("click",reset);
+document.querySelectorAll("[data-map]").forEach(b=>{
+  b.addEventListener("click",()=>startMap(b.dataset.map));
+});
+document.getElementById("restartBtn").addEventListener("click",()=>reset(currentMapId));
+document.getElementById("titleBtn").addEventListener("click",showTitle);
+document.getElementById("resultRestartBtn").addEventListener("click",()=>reset(currentMapId));
+document.getElementById("resultTitleBtn").addEventListener("click",showTitle);
 document.getElementById("resultCloseBtn").addEventListener("click",()=>{
   document.getElementById("resultModal").classList.remove("show");
 });
-document.getElementById("soundBtn").addEventListener("click",()=>{
+function toggleSound(){
   soundOn=!soundOn;
   try{ localStorage.setItem("patient-zero-sound",soundOn?"on":"off"); }catch(e){}
   if(soundOn) playSound("alert");
   render();
-});
+}
+document.getElementById("soundBtn").addEventListener("click",toggleSound);
+document.getElementById("titleSoundBtn").addEventListener("click",toggleSound);
 document.querySelectorAll("[data-speed]").forEach(b=>{
   b.addEventListener("click",()=>{
     animSpeed=b.dataset.speed;
@@ -967,7 +1138,7 @@ function guardTurn(g){
     addEffect(target.x,target.y,"damage","-1");
     playSound("damage");
     addAlert(1);
-    log(target.kind==="patient"?"👮 警備員に殴られた！ HP-1":"👮 警備員がゾンビを殴った。");
+    log(target.kind==="patient"?`👮 ${roleName(g)}に殴られた！ HP-1`:`👮 ${roleName(g)}がゾンビを殴った。`);
     if(target.kind==="zombie"&&target.hp<=0){
       S.zombies=S.zombies.filter(z=>z!==target);
       log("ゾンビが1体倒された。");
@@ -978,7 +1149,7 @@ function humanTurn(h){
   if(h.escaped) return;
   if(h.state==="incubating"){
     if(Math.random()<.3){ addAlert(1); setNoise(h.x,h.y); }
-    fleeToExit(h,2);
+    fleeToExit(h,currentMap().patientSlow&&h.role==="customer"?1:2);
     return;
   }
   if(h.role==="guard"){ guardTurn(h); return; }
@@ -986,12 +1157,13 @@ function humanTurn(h){
   const panic=threats.length>0||S.alert>=65;
   const suspicious=S.alert>=35;
   if(h.callCd>0) h.callCd--;
-  if(h.role==="staff"&&panic&&h.callCd===0&&Math.random()<.3){
-    addAlert(2); h.callCd=3;
-    log("🧑‍💼 店員が通報した。警戒度が上がった。");
+  const map=currentMap();
+  if(h.role==="staff"&&panic&&h.callCd===0&&Math.random()<map.callChance){
+    addAlert(map.callAlert); h.callCd=3;
+    log(`${map.staffIcon} ${roleName(h)}が通報した。警戒度が上がった。`);
   }
   if(panic){
-    fleeToExit(h,(S.turn+h.id)%2===0?2:1);
+    fleeToExit(h,map.patientSlow&&h.role==="customer"?1:((S.turn+h.id)%2===0?2:1));
   }else if(suspicious){
     if(Math.random()<.7) fleeToExit(h,1);
   }else if(Math.random()<.65){
@@ -1055,12 +1227,43 @@ function zombieTurn(z){
   const after=healthy.find(h=>h.state==="healthy"&&dist(z,h)<=1);
   if(after) bite(after);
 }
+function trainEvent(){
+  const map=currentMap();
+  if(map.id!=="station"||S.over) return;
+  const boarding=S.humans.filter(h=>!h.escaped&&h.state==="healthy"&&h.y>=10);
+  S.humans=S.humans.filter(h=>!boarding.includes(h));
+  let arrivals=0;
+  if(S.trainsArrived<2 && S.lockdown===null && S.alert<map.lockAt){
+    const spots=[];
+    for(let y=9;y<=10;y++) for(let x=1;x<W-1;x++){
+      if(tile(x,y)==="P"&&passable(x,y)) spots.push({x,y});
+    }
+    shuffle(spots);
+    arrivals=Math.min(2,spots.length);
+    for(let i=0;i<arrivals;i++){
+      const p=spots[i];
+      S.humans.push({
+        id:nextId++,kind:"human",role:"customer",x:p.x,y:p.y,
+        state:"healthy",timer:0,hp:2,counts:true,escaped:false,callCd:0
+      });
+    }
+    if(arrivals>0){
+      TOTAL+=arrivals;
+      WIN_COUNT=Math.ceil(TOTAL*0.7);
+      S.trainsArrived++;
+    }
+  }
+  playSound("warning");
+  log(`🚃 電車が到着した。ホームから${boarding.length}人が逃げ、新しい乗客が${arrivals}人入った。`);
+}
 async function endTurn(){
   if(S.over||S.busy) return;
   if(autoEndTimer){ clearTimeout(autoEndTimer); autoEndTimer=null; }
   S.busy=true; render();
+  const serial=gameSerial;
   const stepDelay=animSpeed==="off"?0:animSpeed==="fast"?12:38;
   await sleep(stepDelay);
+  if(serial!==gameSerial) return;
 
   if(hasMutation("latentSpread")){
     const carriers=S.humans.filter(h=>h.state==="incubating"&&!h.escaped);
@@ -1104,6 +1307,7 @@ async function endTurn(){
     humanTurn(h);
     render();
     await sleep(stepDelay);
+    if(serial!==gameSerial) return;
     if(checkEnd()) break;
   }
   S.humans=S.humans.filter(h=>!h.escaped);
@@ -1115,19 +1319,28 @@ async function endTurn(){
     zombieTurn(z);
     render();
     await sleep(stepDelay);
+    if(serial!==gameSerial) return;
     if(checkEnd()) break;
   }
   if(S.noise){ S.noise.turns--; if(S.noise.turns<=0) S.noise=null; }
   if(S.commandTurns>0){ S.commandTurns--; if(S.commandTurns===0) S.command=null; }
   if(S.commandCd>0) S.commandCd--;
 
+  if(currentMap().id==="station"&&!S.over){
+    S.trainCountdown--;
+    if(S.trainCountdown<=0){
+      trainEvent();
+      S.trainCountdown=currentMap().trainEvery;
+      if(checkEnd()){ S.busy=false; render(); return; }
+    }
+  }
   if(S.lockdown!==null&&!S.over){
     S.lockdown--;
     if(S.lockdown<=0){
       S.shutterClosed=true;
-      log("🔒 シャッターが閉まった。");
+      log(`🔒 ${currentMap().lockdownName}が完了した。`);
     }else{
-      log(`シャッター封鎖まであと${S.lockdown}ターン。`);
+      log(`${currentMap().lockdownName}まであと${S.lockdown}ターン。`);
     }
   }
   S.turn++;
@@ -1146,7 +1359,8 @@ async function endTurn(){
   render();
 }
 initBoard();
-reset();
+reset("supermarket");
+showTitle();
 </script>
 </body>
 </html>
