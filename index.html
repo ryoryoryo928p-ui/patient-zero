@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.10</title>
+<title>患者ゼロ — 試作v0.10.1</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -204,7 +204,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.10｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
+  <div class="sub">試作v0.10.1｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
@@ -455,6 +455,7 @@ try{
   animSpeed = localStorage.getItem("patient-zero-speed") || "normal";
 }catch(e){}
 let audioCtx = null;
+let audioUnlocked = false;
 let bgmVolume = .5;
 let bgmMuted = false;
 try{
@@ -495,8 +496,16 @@ const SPECIALS = {
 function hasMutation(id){ return S && S.mutations.includes(id); }
 function sleep(ms){ return ms>0 ? new Promise(r=>setTimeout(r,ms)) : Promise.resolve(); }
 function ensureAudio(){
+  // iPhone: マナーモードでも鳴る再生カテゴリにし、interrupted状態からも復帰させる
+  try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
   audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
-  if(audioCtx.state==="suspended") audioCtx.resume();
+  if(audioCtx.state!=="running") audioCtx.resume();
+  if(!audioUnlocked){
+    audioUnlocked=true;
+    const buf=audioCtx.createBuffer(1,1,22050);
+    const src=audioCtx.createBufferSource();
+    src.buffer=buf; src.connect(audioCtx.destination); src.start(0);
+  }
   return audioCtx;
 }
 function bgmTension(){
@@ -513,7 +522,7 @@ function bgmNote(from,to,duration,wave,volume,delay=0){
   osc.type=wave;
   osc.frequency.setValueAtTime(from,t);
   osc.frequency.exponentialRampToValueAtTime(Math.max(30,to),t+duration);
-  gain.gain.setValueAtTime(volume,t);
+  gain.gain.setValueAtTime(Math.min(.35,volume*2),t);
   gain.gain.exponentialRampToValueAtTime(.001,t+duration);
   osc.connect(gain).connect(bgmGain);
   osc.start(t); osc.stop(t+duration+.03);
@@ -533,16 +542,16 @@ function startBgm(){
       bgmGain.gain.value=bgmMuted?0:bgmVolume*.9;
       bgmGain.connect(audioCtx.destination);
       const filter=audioCtx.createBiquadFilter();
-      filter.type="lowpass"; filter.frequency.value=320;
-      bgmDroneGain=audioCtx.createGain(); bgmDroneGain.gain.value=.016;
+      filter.type="lowpass"; filter.frequency.value=900;
+      bgmDroneGain=audioCtx.createGain(); bgmDroneGain.gain.value=.06;
       filter.connect(bgmDroneGain).connect(bgmGain);
-      for(const freq of [55,82.41]){
+      for(const freq of [55,82.41,164.81,220]){
         const osc=audioCtx.createOscillator();
         osc.type="sine"; osc.frequency.value=freq;
         osc.connect(filter); osc.start();
       }
       const lfo=audioCtx.createOscillator(), lfoGain=audioCtx.createGain();
-      lfo.frequency.value=.07; lfoGain.gain.value=.006;
+      lfo.frequency.value=.07; lfoGain.gain.value=.02;
       lfo.connect(lfoGain).connect(bgmDroneGain.gain); lfo.start();
     }
     updateBgmGain();
@@ -556,29 +565,30 @@ function startBgm(){
       // heartbeat + bass pulse
       if(step%2===0) bgmNote(58,38,.17,"sine",.10+tension*.10);
       const bass=[55,55,65.41,49][Math.floor(step/2)%4];
-      if(step%2===0) bgmNote(bass,bass,.34,"triangle",.035+tension*.025);
+      if(step%2===0) bgmNote(bass,bass,.34,"triangle",.08+tension*.04);
+      if(step%2===0) bgmNote(bass*4,bass*4,.3,"triangle",.028);
       // horde layer
       if(!title && infectedCount()>=5 && step%4===2){
-        bgmNote(73.42,69.3,.42,"sawtooth",.012+Math.min(.02,infectedCount()*.0012));
+        bgmNote(73.42,69.3,.42,"sawtooth",.035+Math.min(.03,infectedCount()*.002));
       }
       // alarm layer
       if(tension>.45 && step%4===0){
-        bgmNote(740,740,.09,"square",.010+tension*.014);
+        bgmNote(740,740,.09,"square",.03+tension*.03);
       }
       // map motifs
       if(!title){
         const mapId=currentMapId;
         if(mapId==="supermarket"){
-          if(step%16===0){ bgmNote(1046.5,1046.5,.22,"sine",.018); bgmNote(783.99,783.99,.28,"sine",.015,.18); }
+          if(step%16===0){ bgmNote(1046.5,1046.5,.22,"sine",.055); bgmNote(783.99,783.99,.28,"sine",.045,.18); }
           if(step%8===4) bgmNote(120,120,.5,"sine",.006);
         }else if(mapId==="hospital"){
           const every=tension>.65?2:4;
-          if(step%every===0) bgmNote(880,880,.07,"sine",.020+tension*.012);
+          if(step%every===0) bgmNote(880,880,.07,"sine",.06+tension*.03);
         }else if(mapId==="station"){
           if(step%16===0){
-            bgmNote(659.25,659.25,.2,"triangle",.018);
-            bgmNote(783.99,783.99,.2,"triangle",.018,.18);
-            bgmNote(880,880,.3,"triangle",.016,.36);
+            bgmNote(659.25,659.25,.2,"triangle",.055);
+            bgmNote(783.99,783.99,.2,"triangle",.055,.18);
+            bgmNote(880,880,.3,"triangle",.05,.36);
           }
           if(step%8===4) bgmNote(42,38,.7,"sine",.030);
         }
@@ -621,7 +631,7 @@ function playSound(type){
       osc.type=wave;
       osc.frequency.setValueAtTime(from,t);
       osc.frequency.exponentialRampToValueAtTime(Math.max(30,to),t+duration);
-      gain.gain.setValueAtTime(volume,t);
+      gain.gain.setValueAtTime(Math.min(.35,volume*2),t);
       gain.gain.exponentialRampToValueAtTime(.001,t+duration);
       osc.connect(gain).connect(audioCtx.destination);
       osc.start(t); osc.stop(t+duration+.02);
@@ -1289,8 +1299,8 @@ document.getElementById("bgmVolume").addEventListener("input",event=>setBgmVolum
 document.getElementById("titleBgmVolume").addEventListener("input",event=>setBgmVolume(event.target.value));
 document.getElementById("bgmMuteBtn").addEventListener("click",toggleBgmMute);
 document.getElementById("titleBgmMuteBtn").addEventListener("click",toggleBgmMute);
-document.addEventListener("pointerdown",()=>startBgm(),{once:true});
-document.addEventListener("keydown",()=>startBgm(),{once:true});
+document.addEventListener("pointerdown",()=>startBgm());
+document.addEventListener("keydown",()=>startBgm());
 document.querySelectorAll("[data-speed]").forEach(b=>{
   b.addEventListener("click",()=>{
     animSpeed=b.dataset.speed;
