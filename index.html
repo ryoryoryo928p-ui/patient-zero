@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.6</title>
+<title>患者ゼロ — 試作v0.7</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -92,6 +92,9 @@
   .mutationChoices button{text-align:left; padding:13px 14px; background:#28351f;}
   .mutationChoices .btnLabel{font-size:17px;}
   .mutationChoices .btnDesc{font-size:12px; margin-top:4px;}
+  .mutationChoices button.selected{background:#4d7c0f; border-color:#a3e635; box-shadow:0 0 0 2px rgba(163,230,53,.35);}
+  #mutationConfirmBtn{width:100%; margin-top:12px; padding:14px; font-size:16px;}
+  .mutationHint{margin-top:8px; text-align:center; font-size:11px; color:var(--muted);}
   .resultCard{
     width:min(560px,100%); max-height:92vh; overflow:auto; text-align:center;
     background:#1c2619; border:2px solid #65a30d; border-radius:20px; padding:24px 18px;
@@ -172,7 +175,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.6｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
+  <div class="sub">試作v0.7｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
 
   <section class="panel">
     <div class="stats">
@@ -231,8 +234,10 @@
   <div id="mutationModal" class="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="mutationTitle">
     <div class="mutationCard">
       <h2 id="mutationTitle">🧬 変異を選べ</h2>
-      <p>感染が広がり、ウイルスが変化した。1つ選ぶと、このプレイ中ずっと有効になる。</p>
+      <p>感染が広がり、ウイルスが変化した。候補を選んでから、下のボタンで決定する。</p>
       <div id="mutationChoices" class="mutationChoices"></div>
+      <button id="mutationConfirmBtn" class="primary" disabled>候補を選んでください</button>
+      <div class="mutationHint">誤タップ防止のため、表示直後は少しだけ選択できません</div>
     </div>
   </div>
 
@@ -344,7 +349,7 @@ function playSound(type){
       warning:[[740,740,.14,"square",0,.1],[740,740,.14,"square",.18,.1]],
       mutation:[[196,392,.34,"triangle",0,.11],[294,587,.34,"sine",.12,.09],[392,784,.4,"triangle",.24,.1]],
       abnormal:[[98,98,.34,"sawtooth",0,.15],[466,466,.18,"square",.02,.1],[466,466,.18,"square",.22,.1]],
-      clear:[[392,392,.18,"triangle",0,.13],[523,523,.18,"triangle",.16,.13],[659,659,.2,"triangle",.32,.14],[784,1047,.42,"triangle",.5,.16]],
+      clear:[[523,523,.18,"triangle",0,.13],[659,659,.18,"triangle",.16,.13],[784,784,.2,"triangle",.32,.14],[1047,1047,.46,"triangle",.5,.16]],
       over:[[392,392,.28,"triangle",0,.12],[330,330,.3,"triangle",.26,.12],[262,196,.55,"sawtooth",.54,.11]]
     };
     const notes=sounds[type]||sounds.alert;
@@ -544,34 +549,59 @@ function showMutationChoices(){
     return;
   }
   S.busy=true;
+  const serial=gameSerial;
+  const lockUntil=Date.now()+500;
+  let selected=null;
   const available=MUTATIONS.filter(m=>!S.mutations.includes(m.id));
   const choices=shuffle([...available]).slice(0,3);
   const box=document.getElementById("mutationChoices");
+  const confirmBtn=document.getElementById("mutationConfirmBtn");
   box.innerHTML="";
+  confirmBtn.disabled=true;
+  confirmBtn.textContent="候補を選んでください";
+  const choiceButtons=[];
   for(const m of choices){
     const b=document.createElement("button");
+    b.disabled=true;
     b.innerHTML=`<span class="btnLabel">${m.icon} ${m.name}</span><span class="btnDesc">${m.desc}</span>`;
     b.addEventListener("click",()=>{
-      S.mutations.push(m.id);
-      S.mutationQueue--;
-      if(m.id==="thickSkin"){
-        S.patient.hp+=3;
-        S.zombies.forEach(z=>z.hp++);
-      }
-      if(m.id==="rapid"){
-        S.humans.forEach(h=>{ if(h.state==="incubating") h.timer=Math.min(h.timer,2); });
-      }
-      if(m.id==="longCommand" && S.command && S.commandTurns>0) S.commandTurns++;
-      log(`🧬 変異「${m.name}」を獲得した。`);
-      playSound("mutation");
-      document.getElementById("mutationModal").classList.remove("show");
-      if(S.mutationQueue>0) showMutationChoices();
-      else { S.busy=false; render(); }
+      if(Date.now()<lockUntil) return;
+      selected=m;
+      choiceButtons.forEach(x=>x.classList.toggle("selected",x===b));
+      confirmBtn.disabled=false;
+      confirmBtn.textContent=`「${m.name}」にする`;
+      playSound("move");
     });
+    choiceButtons.push(b);
     box.appendChild(b);
   }
+  confirmBtn.onclick=()=>{
+    if(!selected || Date.now()<lockUntil) return;
+    const m=selected;
+    selected=null;
+    confirmBtn.disabled=true;
+    S.mutations.push(m.id);
+    S.mutationQueue--;
+    if(m.id==="thickSkin"){
+      S.patient.hp+=3;
+      S.zombies.forEach(z=>z.hp++);
+    }
+    if(m.id==="rapid"){
+      S.humans.forEach(h=>{ if(h.state==="incubating") h.timer=Math.min(h.timer,2); });
+    }
+    if(m.id==="longCommand" && S.command && S.commandTurns>0) S.commandTurns++;
+    log(`🧬 変異「${m.name}」を獲得した。`);
+    playSound("mutation");
+    document.getElementById("mutationModal").classList.remove("show");
+    if(S.mutationQueue>0) showMutationChoices();
+    else { S.busy=false; render(); }
+  };
   document.getElementById("mutationModal").classList.add("show");
   render();
+  setTimeout(()=>{
+    if(serial!==gameSerial) return;
+    choiceButtons.forEach(b=>b.disabled=false);
+  },500);
 }
 function rollSpecial(h){
   const bonus=hasMutation("abnormalRate")?15:0;
@@ -616,8 +646,18 @@ function showResult(){
         return `${m.icon} ${m.name}`;
       }).join("／")
     : "変異：なし";
+  const restartBtn=document.getElementById("resultRestartBtn");
+  const closeBtn=document.getElementById("resultCloseBtn");
+  restartBtn.disabled=true;
+  closeBtn.disabled=true;
   document.getElementById("resultModal").classList.add("show");
   playSound(clear?"clear":"over");
+  const serial=gameSerial;
+  setTimeout(()=>{
+    if(serial!==gameSerial || !S.over) return;
+    restartBtn.disabled=false;
+    closeBtn.disabled=false;
+  },800);
 }
 function checkEnd(){
   if(S.over) return true;
