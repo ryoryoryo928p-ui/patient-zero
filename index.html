@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.8.1</title>
+<title>患者ゼロ — 試作v0.9</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -103,6 +103,10 @@
   .platform{background:repeating-linear-gradient(90deg,#3a3f35 0 12px,#343a31 12px 24px);}
   .train{background:#1f2937; color:#93c5fd;}
   .restartRow{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;}
+  .bgmRow{display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; margin-top:8px; font-size:13px;}
+  .bgmRow input[type="range"]{width:100%; accent-color:#84cc16;}
+  .titleMeta{align-items:center; flex-wrap:wrap;}
+  .titleMeta input[type="range"]{width:130px; accent-color:#84cc16;}
   @media (max-width:430px){.titleCard h2{font-size:42px}.titleLogo{font-size:52px}}
   .mutationCard{
     width:min(560px,100%); max-height:92vh; overflow:auto; background:#1c2619; border:1px solid #65a30d;
@@ -197,7 +201,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.8.1｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
+  <div class="sub">試作v0.9｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
@@ -246,6 +250,11 @@
       <button data-speed="fast">演出：高速</button>
       <button data-speed="off">演出：なし</button>
     </div>
+    <div class="bgmRow">
+      <span>🎵 BGM</span>
+      <input id="bgmVolume" type="range" min="0" max="100" value="50" aria-label="BGM音量">
+      <button id="bgmMuteBtn">🔊</button>
+    </div>
     <div class="restartRow">
       <button id="restartBtn">最初からやり直す</button>
       <button id="titleBtn">タイトルへ戻る</button>
@@ -266,7 +275,12 @@
         <button data-map="hospital"><span class="btnLabel">🏥 病院</span><span class="btnDesc">難易度：やや難／19人（看護師4・患者15）<br>患者は逃げるのが遅いが、看護師の通報が早い。</span></button>
         <button data-map="station"><span class="btnLabel">🚉 駅</span><span class="btnDesc">難易度：やや難／26人（駅員4・乗客22）<br>人が多く広い。7ターンごとに電車が来て、ホームの人が逃げ、新しい乗客が入る。</span></button>
       </div>
-      <div class="titleMeta"><button id="titleSoundBtn">🔊 効果音</button></div>
+      <div class="titleMeta">
+        <button id="titleSoundBtn">🔊 効果音</button>
+        <span>🎵 BGM</span>
+        <input id="titleBgmVolume" type="range" min="0" max="100" value="50" aria-label="BGM音量">
+        <button id="titleBgmMuteBtn">🔊</button>
+      </div>
       <details>
         <summary>遊び方</summary>
         <p>十字キーで移動し、その方向に人間がいれば噛む。行動力は1ターンに3。</p>
@@ -433,6 +447,14 @@ try{
   animSpeed = localStorage.getItem("patient-zero-speed") || "normal";
 }catch(e){}
 let audioCtx = null;
+let bgmVolume = .5;
+let bgmMuted = false;
+try{
+  const savedBgmVolume=localStorage.getItem("patient-zero-bgm-volume");
+  if(savedBgmVolume!==null) bgmVolume=Math.min(1,Math.max(0,Number(savedBgmVolume)));
+  bgmMuted=localStorage.getItem("patient-zero-bgm-muted")==="on";
+}catch(e){}
+let bgmGain=null, bgmDroneGain=null, bgmTimer=null, bgmStep=0, bgmStarted=false;
 let autoEndTimer = null;
 let resultTimer = null;
 let gameSerial = 0;
@@ -457,11 +479,109 @@ const SPECIALS = {
 };
 function hasMutation(id){ return S && S.mutations.includes(id); }
 function sleep(ms){ return ms>0 ? new Promise(r=>setTimeout(r,ms)) : Promise.resolve(); }
+function ensureAudio(){
+  audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended") audioCtx.resume();
+  return audioCtx;
+}
+function bgmTension(){
+  if(!S || document.getElementById("titleScreen")?.classList.contains("show")) return .14;
+  if(S.over) return 0;
+  let tension=(S.alert/100)*.68 + (infectedCount()/Math.max(1,TOTAL))*.32;
+  if(S.lockdown!==null) tension+=.25;
+  return Math.min(1,tension);
+}
+function bgmNote(from,to,duration,wave,volume,delay=0){
+  if(!audioCtx||!bgmGain) return;
+  const t=audioCtx.currentTime+delay;
+  const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+  osc.type=wave;
+  osc.frequency.setValueAtTime(from,t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(30,to),t+duration);
+  gain.gain.setValueAtTime(volume,t);
+  gain.gain.exponentialRampToValueAtTime(.001,t+duration);
+  osc.connect(gain).connect(bgmGain);
+  osc.start(t); osc.stop(t+duration+.03);
+}
+function updateBgmGain(){
+  if(bgmGain&&audioCtx){
+    bgmGain.gain.setTargetAtTime(bgmMuted?0:bgmVolume*.9,audioCtx.currentTime,.08);
+  }
+  document.querySelectorAll("#bgmVolume,#titleBgmVolume").forEach(el=>el.value=Math.round(bgmVolume*100));
+  document.querySelectorAll("#bgmMuteBtn,#titleBgmMuteBtn").forEach(el=>el.textContent=bgmMuted?"🔇":"🔊");
+}
+function startBgm(){
+  try{
+    ensureAudio();
+    if(!bgmGain){
+      bgmGain=audioCtx.createGain();
+      bgmGain.gain.value=bgmMuted?0:bgmVolume*.9;
+      bgmGain.connect(audioCtx.destination);
+      const filter=audioCtx.createBiquadFilter();
+      filter.type="lowpass"; filter.frequency.value=320;
+      bgmDroneGain=audioCtx.createGain(); bgmDroneGain.gain.value=.016;
+      filter.connect(bgmDroneGain).connect(bgmGain);
+      for(const freq of [55,82.41]){
+        const osc=audioCtx.createOscillator();
+        osc.type="sine"; osc.frequency.value=freq;
+        osc.connect(filter); osc.start();
+      }
+      const lfo=audioCtx.createOscillator(), lfoGain=audioCtx.createGain();
+      lfo.frequency.value=.07; lfoGain.gain.value=.006;
+      lfo.connect(lfoGain).connect(bgmDroneGain.gain); lfo.start();
+    }
+    updateBgmGain();
+    if(bgmStarted) return;
+    bgmStarted=true;
+    const loop=()=>{
+      if(!bgmStarted) return;
+      const tension=bgmTension();
+      const title=document.getElementById("titleScreen")?.classList.contains("show");
+      const step=bgmStep++;
+      // heartbeat + bass pulse
+      if(step%2===0) bgmNote(58,38,.17,"sine",.10+tension*.10);
+      const bass=[55,55,65.41,49][Math.floor(step/2)%4];
+      if(step%2===0) bgmNote(bass,bass,.34,"triangle",.035+tension*.025);
+      // horde layer
+      if(!title && infectedCount()>=5 && step%4===2){
+        bgmNote(73.42,69.3,.42,"sawtooth",.012+Math.min(.02,infectedCount()*.0012));
+      }
+      // alarm layer
+      if(tension>.45 && step%4===0){
+        bgmNote(740,740,.09,"square",.010+tension*.014);
+      }
+      // map motifs
+      if(!title){
+        const mapId=currentMapId;
+        if(mapId==="supermarket"){
+          if(step%16===0){ bgmNote(1046.5,1046.5,.22,"sine",.018); bgmNote(783.99,783.99,.28,"sine",.015,.18); }
+          if(step%8===4) bgmNote(120,120,.5,"sine",.006);
+        }else if(mapId==="hospital"){
+          const every=tension>.65?2:4;
+          if(step%every===0) bgmNote(880,880,.07,"sine",.020+tension*.012);
+        }else if(mapId==="station"){
+          if(step%16===0){
+            bgmNote(659.25,659.25,.2,"triangle",.018);
+            bgmNote(783.99,783.99,.2,"triangle",.018,.18);
+            bgmNote(880,880,.3,"triangle",.016,.36);
+          }
+          if(step%8===4) bgmNote(42,38,.7,"sine",.030);
+        }
+      }
+      const interval=title?950:Math.round(920-tension*460);
+      bgmTimer=setTimeout(loop,interval);
+    };
+    loop();
+  }catch(e){}
+}
+function stopBgm(){
+  bgmStarted=false;
+  if(bgmTimer){ clearTimeout(bgmTimer); bgmTimer=null; }
+}
 function playSound(type){
   if(!soundOn) return;
   try{
-    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==="suspended") audioCtx.resume();
+    ensureAudio();
     const sounds={
       move:[[150,95,.07,"triangle",0,.045]],
       invalid:[[105,70,.13,"square",0,.07]],
@@ -750,6 +870,7 @@ function finishGame(type,reason,resultText){
   S.resultType=type;
   S.resultReason=reason;
   S.result=resultText;
+  stopBgm();
   log(resultText);
   const serial=gameSerial;
   if(resultTimer) clearTimeout(resultTimer);
@@ -867,6 +988,7 @@ function reset(mapId=currentMapId){
       state:"healthy",timer:0,hp:2,counts:true,escaped:false,callCd:0
     });
   }
+  if(bgmStarted||audioCtx) startBgm();
   log(`${map.icon} ${map.name}の${start.label}で目覚めた。まずは静かに噛んで回ろう。`);
   if(map.id==="hospital") log("患者は逃げるのが遅いが、看護師の通報が早い。");
   if(map.id==="station") log("7ターンごとに電車が来る。ホームの人間は逃げ、新しい乗客が入る。");
@@ -880,9 +1002,11 @@ function showTitle(){
   document.getElementById("resultModal")?.classList.remove("show");
   document.getElementById("titleScreen")?.classList.add("show");
   if(S) S.busy=true;
+  if(audioCtx) startBgm();
   render();
 }
 function startMap(mapId){
+  startBgm();
   reset(mapId);
   playSound("command");
 }
@@ -994,6 +1118,7 @@ function render(){
   document.getElementById("soundBtn").textContent=soundOn?"🔊 効果音":"🔇 消音";
   const titleSoundBtn=document.getElementById("titleSoundBtn");
   if(titleSoundBtn) titleSoundBtn.textContent=soundOn?"🔊 効果音":"🔇 消音";
+  updateBgmGain();
   document.querySelectorAll("[data-speed]").forEach(b=>b.classList.toggle("active",b.dataset.speed===animSpeed));
   const commandNames={gather:"集まれ",scatter:"散れ",quiet:"静かに",attack:"襲え"};
   const commandDescs={gather:"自分の近くへ",scatter:"別々の人間を狙う",quiet:"その場でほぼ襲わない",attack:"2マス追いかける"};
@@ -1114,6 +1239,28 @@ function toggleSound(){
 }
 document.getElementById("soundBtn").addEventListener("click",toggleSound);
 document.getElementById("titleSoundBtn").addEventListener("click",toggleSound);
+function setBgmVolume(value){
+  bgmVolume=Math.min(1,Math.max(0,Number(value)/100));
+  if(bgmVolume>0) bgmMuted=false;
+  try{
+    localStorage.setItem("patient-zero-bgm-volume",String(bgmVolume));
+    localStorage.setItem("patient-zero-bgm-muted",bgmMuted?"on":"off");
+  }catch(e){}
+  startBgm();
+  updateBgmGain();
+}
+function toggleBgmMute(){
+  bgmMuted=!bgmMuted;
+  try{ localStorage.setItem("patient-zero-bgm-muted",bgmMuted?"on":"off"); }catch(e){}
+  startBgm();
+  updateBgmGain();
+}
+document.getElementById("bgmVolume").addEventListener("input",event=>setBgmVolume(event.target.value));
+document.getElementById("titleBgmVolume").addEventListener("input",event=>setBgmVolume(event.target.value));
+document.getElementById("bgmMuteBtn").addEventListener("click",toggleBgmMute);
+document.getElementById("titleBgmMuteBtn").addEventListener("click",toggleBgmMute);
+document.addEventListener("pointerdown",()=>startBgm(),{once:true});
+document.addEventListener("keydown",()=>startBgm(),{once:true});
 document.querySelectorAll("[data-speed]").forEach(b=>{
   b.addEventListener("click",()=>{
     animSpeed=b.dataset.speed;
