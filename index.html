@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.3</title>
+<title>患者ゼロ — 試作v0.4</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -70,6 +70,10 @@
   button.primary{background:#4d7c0f; border-color:#84cc16;}
   button.danger{background:#5b2323; border-color:#991b1b;}
   .commandTitle{font-size:12px; color:var(--muted); margin:10px 0 6px;}
+  .btnLabel{display:block; line-height:1.2;}
+  .btnDesc{display:block; margin-top:2px; font-size:10px; font-weight:500; line-height:1.25; color:#cbd5c0; opacity:.86;}
+  .commands button{min-height:54px; padding:7px 2px;}
+  #commandStatus{color:var(--text); font-weight:650;}
   .commands{display:grid; grid-template-columns:repeat(4,1fr); gap:7px;}
   #log{min-height:104px; font-size:13px; line-height:1.55;}
   #log div{border-bottom:1px dashed rgba(255,255,255,.08); padding:2px 0;}
@@ -129,7 +133,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.3｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
+  <div class="sub">試作v0.4｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
 
   <section class="panel">
     <div class="stats">
@@ -158,17 +162,17 @@
         <button class="down" data-dir="down" aria-label="下へ移動、または下の人間を噛む">▼</button>
       </div>
       <div class="actionStack">
-        <button id="hideBtn">🫥 隠れる</button>
-        <button id="shoutBtn">📣 叫ぶ</button>
-        <button id="endBtn" class="primary">ターン終了 ▶</button>
+        <button id="hideBtn"><span class="btnLabel">🫥 隠れる</span><span class="btnDesc">隣以外から気づかれない</span></button>
+        <button id="shoutBtn"><span class="btnLabel">📣 叫ぶ</span><span class="btnDesc">群れを呼ぶ／警戒度+5</span></button>
+        <button id="endBtn" class="primary"><span class="btnLabel">ターン終了 ▶</span><span class="btnDesc">人間とゾンビが動く</span></button>
       </div>
     </div>
-    <div class="commandTitle">群れへの命令（行動力1・3ターン有効。数が増えるほど聞かなくなる）</div>
+    <div class="commandTitle">群れへの命令：<span id="commandStatus">まだ仲間のゾンビがいない</span></div>
     <div class="commands">
-      <button data-command="gather">集まれ</button>
-      <button data-command="scatter">散れ</button>
-      <button data-command="quiet">静かに</button>
-      <button data-command="attack" class="danger">襲え</button>
+      <button data-command="gather"><span class="btnLabel">集まれ</span><span class="btnDesc">自分の近くへ</span></button>
+      <button data-command="scatter"><span class="btnLabel">散れ</span><span class="btnDesc">別々の人間を狙う</span></button>
+      <button data-command="quiet"><span class="btnLabel">静かに</span><span class="btnDesc">その場でほぼ襲わない</span></button>
+      <button data-command="attack" class="danger"><span class="btnLabel">襲え</span><span class="btnDesc">2マス追いかける</span></button>
     </div>
     <div class="commandTitle">十字キーで移動／その方向に人間がいれば噛む（PC：矢印キー・WASD）</div>
     <div class="settings">
@@ -189,7 +193,8 @@
       <summary>遊び方・ルール</summary>
       <p>あなたは最初のゾンビ「患者ゼロ」。1ターンに3回行動できる。</p>
       <p>噛まれた人間は3ターン後にゾンビ化する。その間は逃げ回るので、噛んで逃がすと離れた場所で発症して感染が広がりやすい。</p>
-      <p>他のゾンビは半自動で人間を襲う。命令で方向は付けられるが、群れが増えるほど言うことを聞かなくなる。</p>
+      <p>「隠れる」と隣以外から気づかれなくなる。「叫ぶ」とゾンビが集まってくるが、警戒度が5上がる。</p>
+      <p>他のゾンビは半自動で人間を襲う。命令で方向は付けられるが、群れが増えるほど言うことを聞かなくなる。「集まれ」は自分の近くへ、「散れ」は別々の人間へ、「静かに」はその場でほぼ襲わず、「襲え」は2マス追いかける。</p>
       <p>騒ぎが大きくなると警戒度が上がり、警備員が来て、やがてシャッター封鎖が始まる。封鎖前に24人中17人を感染させれば勝ち。患者ゼロが倒れるか、封鎖が完了すれば負け。</p>
       <p>凡例：🧟‍♂️患者ゼロ／🧟ゾンビ／👤客／🧑‍💼店員／🤢潜伏中／👮警備員／🟩入口</p>
     </details>
@@ -540,10 +545,18 @@ function render(){
   document.getElementById("endBtn").disabled=S.over||S.busy;
   document.getElementById("soundBtn").textContent=soundOn?"🔊 効果音":"🔇 消音";
   document.querySelectorAll("[data-speed]").forEach(b=>b.classList.toggle("active",b.dataset.speed===animSpeed));
+  const commandNames={gather:"集まれ",scatter:"散れ",quiet:"静かに",attack:"襲え"};
+  const commandDescs={gather:"自分の近くへ",scatter:"別々の人間を狙う",quiet:"その場でほぼ襲わない",attack:"2マス追いかける"};
+  const commandStatus=document.getElementById("commandStatus");
+  if(S.zombies.length===0) commandStatus.textContent="まだ仲間のゾンビがいない";
+  else if(S.command&&S.commandTurns>0) commandStatus.textContent=`「${commandNames[S.command]}」あと${S.commandTurns}ターン`;
+  else if(S.commandCd>0) commandStatus.textContent=`再使用まであと${S.commandCd}ターン`;
+  else if(S.patient.ap<=0) commandStatus.textContent="行動力が足りない";
+  else commandStatus.textContent="命令できる（行動力1・3ターン有効。数が増えるほど聞かなくなる）";
   document.querySelectorAll("[data-command]").forEach(b=>{
     b.disabled=disabled||S.commandCd>0||S.zombies.length===0;
-    b.textContent=b.dataset.command==="gather"?"集まれ":b.dataset.command==="scatter"?"散れ":b.dataset.command==="quiet"?"静かに":"襲え";
-    if(S.command===b.dataset.command&&S.commandTurns>0) b.textContent+=" ●";
+    const active=S.command===b.dataset.command&&S.commandTurns>0;
+    b.innerHTML=`<span class="btnLabel">${commandNames[b.dataset.command]}${active?" ●":""}</span><span class="btnDesc">${commandDescs[b.dataset.command]}</span>`;
   });
 }
 function spendAp(){
