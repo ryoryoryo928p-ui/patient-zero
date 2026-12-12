@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>患者ゼロ — 試作v0</title>
+<title>患者ゼロ — 試作v0.2</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -62,6 +62,47 @@
   summary{cursor:pointer; font-weight:700; color:var(--text);}
   #result{font-size:20px; font-weight:800; text-align:center; min-height:28px;}
   .win{color:var(--accent);} .lose{color:var(--danger);}
+
+  .floor{background:repeating-conic-gradient(#2b3329 0% 25%,#272f26 0% 50%) 50%/14px 14px;}
+  .back{background:repeating-linear-gradient(45deg,#383126 0 7px,#332d23 7px 14px);}
+  .wall{background:#10130e; box-shadow:inset 0 0 0 1px #050705;}
+  .shelf{background:repeating-linear-gradient(0deg,#5a4327 0 5px,#3f2f1d 5px 8px),#4b3b25; color:#d8b36a;}
+  .register{background:repeating-linear-gradient(90deg,#334155 0 7px,#29384d 7px 14px); color:#bfdbfe;}
+  .exit{background:repeating-linear-gradient(45deg,#14532d 0 7px,#166534 7px 14px);}
+  .tileIcon{opacity:.72; font-size:.72em; pointer-events:none;}
+  .token{
+    position:absolute; inset:7%; display:flex; align-items:center; justify-content:center;
+    border-radius:50%; background:#f5f0dc; border:2px solid #cbd5e1;
+    box-shadow:0 2px 5px rgba(0,0,0,.45); pointer-events:none; z-index:2;
+  }
+  .token.patient{background:#dcfce7; border-color:#22c55e; box-shadow:0 0 0 2px rgba(34,197,94,.35),0 2px 6px rgba(0,0,0,.5);}
+  .token.zombie{background:#365314; border-color:#84cc16;}
+  .token.incubating{background:#fee2e2; border-color:#ef4444; animation:pulse .8s ease-in-out infinite alternate;}
+  .token.guard{background:#dbeafe; border-color:#3b82f6;}
+  .token.staff{background:#fef3c7; border-color:#f59e0b;}
+  .badge{z-index:4;}
+  .cell.noise::after{
+    content:""; position:absolute; inset:18%; border:2px solid rgba(255,200,87,.9);
+    border-radius:50%; animation:ripple .7s ease-out infinite; pointer-events:none; z-index:1;
+  }
+  .cell.effect-bite{box-shadow:inset 0 0 0 3px #ef4444,0 0 14px rgba(239,68,68,.9);}
+  .cell.effect-turn{box-shadow:inset 0 0 0 3px #22c55e,0 0 18px rgba(34,197,94,1);}
+  .cell.effect-damage{animation:shake .28s linear;}
+  .cell.effect-shout{box-shadow:inset 0 0 0 3px #ffc857,0 0 16px rgba(255,200,87,.9);}
+  .floatText{
+    position:absolute; left:50%; top:-4px; transform:translate(-50%,0); z-index:5;
+    font-size:11px; font-weight:900; color:#fff; text-shadow:0 1px 3px #000;
+    opacity:0; pointer-events:none; white-space:nowrap;
+  }
+  .floatText.show{animation:floatUp .75s ease-out;}
+  .pop{animation:pop .45s ease-out;}
+  .settings{display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:7px; margin-top:8px;}
+  .settings button.active{background:#4d7c0f; border-color:#84cc16;}
+  @keyframes pulse{from{transform:scale(.92);}to{transform:scale(1.06);}}
+  @keyframes ripple{from{transform:scale(.45);opacity:1;}to{transform:scale(1.55);opacity:0;}}
+  @keyframes floatUp{0%{opacity:0;transform:translate(-50%,4px);}20%{opacity:1;}100%{opacity:0;transform:translate(-50%,-16px);}}
+  @keyframes pop{0%{transform:scale(1);}40%{transform:scale(1.35);color:var(--accent);}100%{transform:scale(1);}}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-2px);}75%{transform:translateX(2px);}}
   @media (max-width:430px){
     h1{font-size:24px;} .stats{grid-template-columns:repeat(2,1fr);}
     .controls{grid-template-columns:repeat(3,1fr);} button{font-size:13px; padding:10px 3px;}
@@ -71,7 +112,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
+  <div class="sub">試作v0.2｜スーパーで感染を広げ、封鎖前に感染率70%を目指せ</div>
 
   <section class="panel">
     <div class="stats">
@@ -104,7 +145,13 @@
       <button data-command="attack" class="danger">襲え</button>
     </div>
     <div class="commandTitle">隣のマスをタップで移動／隣の人間をタップで噛む</div>
-    <button id="restartBtn" style="width:100%">最初からやり直す</button>
+    <div class="settings">
+      <button id="soundBtn">🔊 効果音</button>
+      <button data-speed="normal">演出：通常</button>
+      <button data-speed="fast">演出：高速</button>
+      <button data-speed="off">演出：なし</button>
+    </div>
+    <button id="restartBtn" style="width:100%; margin-top:8px">最初からやり直す</button>
   </section>
 
   <section class="panel">
@@ -144,6 +191,39 @@ const TOTAL = 24, WIN_COUNT = Math.ceil(TOTAL * 0.7);
 const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
 let S;
 let nextId = 1;
+let cells = [];
+let effects = new Map();
+let lastInfection = 0;
+let soundOn = true;
+let animSpeed = "normal";
+try{
+  soundOn = localStorage.getItem("patient-zero-sound") !== "off";
+  animSpeed = localStorage.getItem("patient-zero-speed") || "normal";
+}catch(e){}
+let audioCtx = null;
+function sleep(ms){ return ms>0 ? new Promise(r=>setTimeout(r,ms)) : Promise.resolve(); }
+function playSound(type){
+  if(!soundOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    const t=audioCtx.currentTime;
+    const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+    const conf={bite:[180,70,.16,"sawtooth"],turn:[220,660,.28,"triangle"],shout:[330,180,.22,"square"],damage:[140,60,.14,"sawtooth"],alert:[880,880,.12,"sine"]}[type]||[440,440,.1,"sine"];
+    osc.type=conf[3]; osc.frequency.setValueAtTime(conf[0],t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30,conf[1]),t+conf[2]);
+    gain.gain.setValueAtTime(.12,t); gain.gain.exponentialRampToValueAtTime(.001,t+conf[2]);
+    osc.connect(gain).connect(audioCtx.destination); osc.start(t); osc.stop(t+conf[2]);
+  }catch(e){}
+}
+function addEffect(x,y,type,text=""){
+  const key=x+","+y;
+  effects.set(key,{type,text});
+  setTimeout(()=>{ if(effects.get(key)?.type===type){ effects.delete(key); render(); } },760);
+}
+function setNoise(x,y){
+  S.noise={x,y,turns:2};
+}
 
 function tile(x,y){ return (x<0||y<0||x>=W||y>=H) ? "#" : MAP[y][x]; }
 function dist(a,b){ return Math.abs(a.x-b.x)+Math.abs(a.y-b.y); }
@@ -277,13 +357,17 @@ function spawnGuard(){
   const spot=[{x:9,y:10},{x:8,y:10},{x:10,y:10},{x:9,y:9}].find(p=>passable(p.x,p.y));
   if(!spot) return;
   S.humans.push({id:nextId++,kind:"human",role:"guard",x:spot.x,y:spot.y,state:"healthy",timer:0,hp:3,counts:false,escaped:false,callCd:0});
+  addEffect(spot.x,spot.y,"shout","警備員！");
+  playSound("alert");
   log("👮 警備員が入口に現れた。");
 }
 function bite(h,byPatient=false){
   if(h.state!=="healthy" || h.escaped) return false;
   h.state="incubating"; h.timer=3; h.justBitten=true;
   const witnessed=S.humans.some(o=>o!==h&&o.state==="healthy"&&!o.escaped&&dist(o,h)<=4&&los(o,h));
-  S.noise={x:h.x,y:h.y,turns:2};
+  setNoise(h.x,h.y);
+  addEffect(h.x,h.y,"bite","噛！");
+  playSound("bite");
   addAlert(witnessed?4:1, witnessed?"悲鳴が店内に響いた！":"噛み跡が残った。");
   log(`${h.role==="guard"?"警備員":h.role==="staff"?"店員":"客"}を噛んだ。発症まで3ターン。`);
   checkEnd();
@@ -313,6 +397,8 @@ function checkEnd(){
 }
 function reset(){
   nextId=1;
+  effects.clear();
+  lastInfection=0;
   S={
     turn:1, alert:0, command:null, commandTurns:0, commandCd:0,
     noise:null, guardSpawned:false, lockdown:null, shutterClosed:false,
@@ -336,6 +422,28 @@ function reset(){
   log("バックヤードから侵入した。まずは静かに噛んで回ろう。");
   render();
 }
+
+function initBoard(){
+  const board=document.getElementById("board");
+  board.innerHTML="";
+  cells=[];
+  for(let y=0;y<H;y++){
+    const row=[];
+    for(let x=0;x<W;x++){
+      const cell=document.createElement("div");
+      cell.className="cell";
+      const tileIcon=document.createElement("span"); tileIcon.className="tileIcon";
+      const token=document.createElement("span"); token.className="token"; token.style.display="none";
+      const badge=document.createElement("span"); badge.className="badge"; badge.style.display="none";
+      const floatText=document.createElement("span"); floatText.className="floatText";
+      cell.append(tileIcon,token,badge,floatText);
+      cell.addEventListener("click",()=>cellClick(x,y));
+      board.appendChild(cell);
+      row.push({cell,tileIcon,token,badge,floatText});
+    }
+    cells.push(row);
+  }
+}
 function alertStage(){
   if(S.alert>=85) return "封鎖準備";
   if(S.alert>=60) return "警戒";
@@ -344,51 +452,67 @@ function alertStage(){
 }
 function render(){
   document.getElementById("turn").textContent=S.turn;
-  document.getElementById("ap").textContent=S.patient.ap;
+  document.getElementById("ap").textContent="●".repeat(S.patient.ap)+"○".repeat(3-S.patient.ap);
   document.getElementById("hp").textContent=Math.max(0,S.patient.hp);
-  document.getElementById("infection").textContent=Math.round(infectedCount()/TOTAL*100)+"%";
+  const infectionNow=infectedCount();
+  const infectionEl=document.getElementById("infection");
+  infectionEl.textContent=Math.round(infectionNow/TOTAL*100)+"%";
+  if(infectionNow>lastInfection){
+    infectionEl.classList.remove("pop"); void infectionEl.offsetWidth; infectionEl.classList.add("pop");
+  }
+  lastInfection=infectionNow;
   document.getElementById("alertFill").style.width=S.alert+"%";
-  document.getElementById("alertText").textContent=
-    `${S.alert}・${alertStage()}${S.lockdown!==null&&!S.over?`（封鎖まで${S.lockdown}）`:""}`;
+  const alertEl=document.getElementById("alertText");
+  alertEl.textContent=`${S.alert}・${alertStage()}${S.lockdown!==null&&!S.over?`（封鎖まで${S.lockdown}）`:""}`;
+  alertEl.style.color=S.alert>=85?"var(--danger)":S.alert>=60?"var(--warn)":S.alert>=35?"#fde68a":"var(--text)";
   const result=document.getElementById("result");
   result.textContent=S.result;
   result.className=S.result.startsWith("🎉")?"win":S.result?"lose":"";
 
-  const board=document.getElementById("board");
-  board.innerHTML="";
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    const cell=document.createElement("div");
+    const ui=cells[y][x];
     const t=tile(x,y);
-    cell.className="cell "+(t==="#"?"wall":t==="S"?"shelf":t==="R"?"register":t==="D"?"exit":t==="B"?"back":"floor");
-    let label=t==="S"?"▦":t==="R"?"▣":t==="D"?(S.shutterClosed?"🔒":"🟩"):"";
+    let cls="cell "+(t==="#"?"wall":t==="S"?"shelf":t==="R"?"register":t==="D"?"exit":t==="B"?"back":"floor");
+    ui.tileIcon.textContent=t==="S"?"▦":t==="R"?"▣":t==="D"?(S.shutterClosed?"🔒":"⬆"):"";
     const e=entityAt(x,y);
     if(e){
-      if(e.kind==="patient") label="🧟‍♂️";
-      else if(e.kind==="zombie") label="🧟";
-      else if(e.state==="incubating") label="🤢";
-      else if(e.role==="guard") label="👮";
-      else if(e.role==="staff") label="🧑‍💼";
-      else label="👤";
-      if(e.kind==="patient") cell.classList.add("patient");
+      ui.token.style.display="flex";
+      if(e.kind==="patient"){ ui.token.textContent="🧟‍♂️"; ui.token.className="token patient"; }
+      else if(e.kind==="zombie"){ ui.token.textContent="🧟"; ui.token.className="token zombie"; }
+      else if(e.state==="incubating"){ ui.token.textContent="🤢"; ui.token.className="token incubating"; }
+      else if(e.role==="guard"){ ui.token.textContent="👮"; ui.token.className="token guard"; }
+      else if(e.role==="staff"){ ui.token.textContent="🧑‍💼"; ui.token.className="token staff"; }
+      else { ui.token.textContent="👤"; ui.token.className="token"; }
       if(e.kind==="human"&&e.state==="incubating"){
-        const badge=document.createElement("span");
-        badge.className="badge"; badge.textContent=e.timer;
-        cell.appendChild(badge);
-      }
+        ui.badge.style.display="flex"; ui.badge.textContent=e.timer;
+      }else ui.badge.style.display="none";
+    }else{
+      ui.token.style.display="none";
+      ui.badge.style.display="none";
     }
-    cell.prepend(document.createTextNode(label));
+    if(S.noise&&S.noise.x===x&&S.noise.y===y) cls+=" noise";
+    const effect=effects.get(x+","+y);
+    if(effect){
+      cls+=" effect-"+effect.type;
+      ui.floatText.textContent=effect.text;
+      ui.floatText.className="floatText show";
+    }else{
+      ui.floatText.textContent="";
+      ui.floatText.className="floatText";
+    }
     if(!S.over&&!S.busy&&S.patient.ap>0&&dist({x,y},S.patient)===1){
-      if(e&&e.kind==="human"&&e.state==="healthy") cell.classList.add("biteable");
-      else if(passable(x,y,S.patient)&&t!=="D") cell.classList.add("reachable");
+      if(e&&e.kind==="human"&&e.state==="healthy") cls+=" biteable";
+      else if(passable(x,y,S.patient)&&t!=="D") cls+=" reachable";
     }
-    cell.addEventListener("click",()=>cellClick(x,y));
-    board.appendChild(cell);
+    ui.cell.className=cls;
   }
   document.getElementById("log").innerHTML=S.logs.map(m=>`<div>${m}</div>`).join("");
   const disabled=S.over||S.busy||S.patient.ap<=0;
   document.getElementById("hideBtn").disabled=disabled||S.patient.hidden;
   document.getElementById("shoutBtn").disabled=disabled;
   document.getElementById("endBtn").disabled=S.over||S.busy;
+  document.getElementById("soundBtn").textContent=soundOn?"🔊 効果音":"🔇 消音";
+  document.querySelectorAll("[data-speed]").forEach(b=>b.classList.toggle("active",b.dataset.speed===animSpeed));
   document.querySelectorAll("[data-command]").forEach(b=>{
     b.disabled=disabled||S.commandCd>0||S.zombies.length===0;
     b.textContent=b.dataset.command==="gather"?"集まれ":b.dataset.command==="scatter"?"散れ":b.dataset.command==="quiet"?"静かに":"襲え";
@@ -427,7 +551,9 @@ document.getElementById("hideBtn").addEventListener("click",()=>{
 document.getElementById("shoutBtn").addEventListener("click",()=>{
   if(S.patient.ap<=0||S.over||S.busy) return;
   S.patient.hidden=false;
-  S.noise={x:S.patient.x,y:S.patient.y,turns:2};
+  setNoise(S.patient.x,S.patient.y);
+  addEffect(S.patient.x,S.patient.y,"shout","ギャア！");
+  playSound("shout");
   addAlert(5,"患者ゼロの叫びが響いた。");
   log("叫んだ。ゾンビが集まってくるが、警戒度も上がった。");
   spendAp();
@@ -442,6 +568,19 @@ document.querySelectorAll("[data-command]").forEach(b=>{
   });
 });
 document.getElementById("restartBtn").addEventListener("click",reset);
+document.getElementById("soundBtn").addEventListener("click",()=>{
+  soundOn=!soundOn;
+  try{ localStorage.setItem("patient-zero-sound",soundOn?"on":"off"); }catch(e){}
+  if(soundOn) playSound("alert");
+  render();
+});
+document.querySelectorAll("[data-speed]").forEach(b=>{
+  b.addEventListener("click",()=>{
+    animSpeed=b.dataset.speed;
+    try{ localStorage.setItem("patient-zero-speed",animSpeed); }catch(e){}
+    render();
+  });
+});
 document.getElementById("endBtn").addEventListener("click",endTurn);
 
 function visibleThreats(h){
@@ -458,6 +597,8 @@ function guardTurn(g){
   if(dist(g,target)>1) moveToward(g,target,2,true);
   if(dist(g,target)<=1){
     target.hp--;
+    addEffect(target.x,target.y,"damage","-1");
+    playSound("damage");
     addAlert(1);
     log(target.kind==="patient"?"👮 警備員に殴られた！ HP-1":"👮 警備員がゾンビを殴った。");
     if(target.kind==="zombie"&&target.hp<=0){
@@ -469,7 +610,7 @@ function guardTurn(g){
 function humanTurn(h){
   if(h.escaped) return;
   if(h.state==="incubating"){
-    if(Math.random()<.3){ addAlert(1); S.noise={x:h.x,y:h.y,turns:2}; }
+    if(Math.random()<.3){ addAlert(1); setNoise(h.x,h.y); }
     fleeToExit(h,2);
     return;
   }
@@ -533,7 +674,8 @@ function zombieTurn(z){
 async function endTurn(){
   if(S.over||S.busy) return;
   S.busy=true; render();
-  await new Promise(r=>setTimeout(r,80));
+  const stepDelay=animSpeed==="off"?0:animSpeed==="fast"?12:38;
+  await sleep(stepDelay);
 
   // 潜伏期間。噛まれたターンは数えない。
   for(const h of [...S.humans]){
@@ -543,7 +685,9 @@ async function endTurn(){
     if(h.timer<=0){
       S.humans=S.humans.filter(x=>x!==h);
       S.zombies.push({id:nextId++,kind:"zombie",x:h.x,y:h.y,hp:2,counts:h.counts});
-      S.noise={x:h.x,y:h.y,turns:2};
+      setNoise(h.x,h.y);
+      addEffect(h.x,h.y,"turn","感染！");
+      playSound("turn");
       addAlert(5);
       log("🧟 感染者が発症した！");
     }
@@ -553,15 +697,19 @@ async function endTurn(){
 
   for(const h of [...S.humans]){
     humanTurn(h);
+    render();
+    await sleep(stepDelay);
     if(checkEnd()) break;
   }
   S.humans=S.humans.filter(h=>!h.escaped);
   render();
-  await new Promise(r=>setTimeout(r,80));
+  await sleep(stepDelay);
   if(checkEnd()){ S.busy=false; render(); return; }
 
   for(const z of [...S.zombies]){
     zombieTurn(z);
+    render();
+    await sleep(stepDelay);
     if(checkEnd()) break;
   }
   if(S.noise){ S.noise.turns--; if(S.noise.turns<=0) S.noise=null; }
@@ -583,6 +731,7 @@ async function endTurn(){
   checkEnd();
   render();
 }
+initBoard();
 reset();
 </script>
 </body>
