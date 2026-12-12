@@ -2,14 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.8</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>患者ゼロ — 試作v0.8.1</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
     --accent:#9be15d; --danger:#ff5d5d; --warn:#ffc857; --line:#3a4635;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{touch-action:manipulation; overscroll-behavior-y:none;}
+  button,summary{touch-action:manipulation; -webkit-user-select:none; user-select:none;}
   body{
     margin:0; background:radial-gradient(circle at 50% 0%, #24301f 0, var(--bg) 55%);
     color:var(--text); font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
@@ -195,7 +197,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.8｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
+  <div class="sub">試作v0.8.1｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
@@ -1358,6 +1360,8 @@ async function endTurn(){
   S.busy=false;
   render();
 }
+document.addEventListener("gesturestart",event=>event.preventDefault());
+document.addEventListener("dblclick",event=>event.preventDefault());
 initBoard();
 reset("supermarket");
 showTitle();
