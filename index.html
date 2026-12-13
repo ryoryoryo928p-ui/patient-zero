@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.10.1</title>
+<title>患者ゼロ — 試作v0.11</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -136,6 +136,16 @@
   .resultStat b{display:block; font-size:24px;}
   .resultStat span{font-size:11px; color:var(--muted);}
   .resultMutations{font-size:13px; color:var(--muted); line-height:1.6; margin:10px 0 18px;}
+  .mapRecord{display:block; margin-top:5px; font-size:11px; color:#fde68a;}
+  .recordSummary{margin:10px 0; font-size:13px; color:var(--muted); text-align:center;}
+  .recordButtons{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0;}
+  .resultRank{font-size:30px; font-weight:900; color:#fde68a; margin:4px 0;}
+  .resultRewards{font-size:13px; line-height:1.65; color:#fde68a; margin:8px 0; white-space:pre-line;}
+  .collectionCard{max-height:88vh; overflow:auto; text-align:left;}
+  .collectionGrid{display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:10px 0;}
+  .collectionItem{background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:10px; padding:8px; font-size:12px; line-height:1.45;}
+  .collectionItem.locked{opacity:.45;}
+  .collectionItem b{display:block; font-size:13px;}
   .resultButtons{display:grid; gap:9px;}
   .resultButtons button{padding:14px; font-size:16px;}
   #log{min-height:104px; font-size:13px; line-height:1.55;}
@@ -204,7 +214,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.10.1｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
+  <div class="sub">試作v0.11｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
@@ -274,9 +284,14 @@
       <h2 id="gameTitle">患者ゼロ</h2>
       <p class="titleLead">あなたは最初のゾンビ。潜伏期間を使って感染を広げ、封鎖前に感染率70%を目指せ。<br>開始場所は毎回ランダムに決まる。</p>
       <div class="mapChoices">
-        <button data-map="supermarket"><span class="btnLabel">🛒 スーパー</span><span class="btnDesc">難易度：普通／19×13・27人（店員4・客23）<br>棚とレジの標準マップ。まずはここから。</span></button>
-        <button data-map="hospital"><span class="btnLabel">🏥 病院</span><span class="btnDesc">難易度：やや難／20×14・22人（看護師5・患者17）<br>患者は逃げるのが遅いが、看護師の通報が早い。</span></button>
-        <button data-map="station"><span class="btnLabel">🚉 駅</span><span class="btnDesc">難易度：やや難／22×14・32人（駅員5・乗客27）<br>人が多く広い。7ターンごとに電車が来て、ホームの人が逃げ、新しい乗客が入る。</span></button>
+        <button data-map="supermarket"><span class="btnLabel">🛒 スーパー</span><span class="btnDesc">難易度：普通／19×13・27人（店員4・客23）<br>棚とレジの標準マップ。まずはここから。<span class="mapRecord" id="record-supermarket"></span></span></button>
+        <button data-map="hospital"><span class="btnLabel">🏥 病院</span><span class="btnDesc">難易度：やや難／20×14・22人（看護師5・患者17）<br>患者は逃げるのが遅いが、看護師の通報が早い。<span class="mapRecord" id="record-hospital"></span></span></button>
+        <button data-map="station"><span class="btnLabel">🚉 駅</span><span class="btnDesc">難易度：やや難／22×14・32人（駅員5・乗客27）<br>人が多く広い。7ターンごとに電車が来て、ホームの人が逃げ、新しい乗客が入る。<span class="mapRecord" id="record-station"></span></span></button>
+      </div>
+      <div id="recordSummary" class="recordSummary"></div>
+      <div class="recordButtons">
+        <button id="achievementsBtn">🏆 実績</button>
+        <button id="codexBtn">📖 図鑑</button>
       </div>
       <div class="titleMeta">
         <button id="titleSoundBtn">🔊 効果音</button>
@@ -304,11 +319,21 @@
     </div>
   </div>
 
+  <div id="collectionModal" class="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="collectionTitle">
+    <div class="mutationCard collectionCard">
+      <h2 id="collectionTitle">実績</h2>
+      <div id="collectionBody"></div>
+      <button id="collectionCloseBtn" class="primary" style="width:100%;padding:13px;">閉じる</button>
+    </div>
+  </div>
+
   <div id="resultModal" class="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
     <div id="resultCard" class="resultCard">
       <div id="resultIcon" class="resultIcon">🎉</div>
       <h2 id="resultTitle">GAME CLEAR</h2>
       <p id="resultReason" class="resultReason"></p>
+      <div id="resultRank" class="resultRank"></div>
+      <div id="resultRewards" class="resultRewards"></div>
       <div class="resultStats">
         <div class="resultStat"><b id="resultInfection">0%</b><span>感染率</span></div>
         <div class="resultStat"><b id="resultInfected">0人</b><span>感染者</span></div>
@@ -432,6 +457,131 @@ const MAPS = {
     ]
   }
 };
+
+const ACHIEVEMENTS=[
+  {id:"firstClear",icon:"🧟",name:"最初の陥落",desc:"どれか1つのマップをクリアする"},
+  {id:"clearSupermarket",icon:"🛒",name:"スーパー陥落",desc:"スーパーをクリアする"},
+  {id:"clearHospital",icon:"🏥",name:"病院陥落",desc:"病院をクリアする"},
+  {id:"clearStation",icon:"🚉",name:"駅陥落",desc:"駅をクリアする"},
+  {id:"clearAll",icon:"🌆",name:"街は感染した",desc:"3マップすべてをクリアする"},
+  {id:"rate90",icon:"☣️",name:"ほぼ全滅",desc:"感染率90%以上でクリアする"},
+  {id:"noDamage",icon:"🩸",name:"無傷の患者ゼロ",desc:"患者ゼロがダメージを受けずにクリアする"},
+  {id:"noGuard",icon:"🫥",name:"誰にも気づかれず",desc:"警備員を出現させずにクリアする"},
+  {id:"fastClear",icon:"⚡",name:"電光石火",desc:"12ターン以内にクリアする"},
+  {id:"specials5",icon:"🧬",name:"異常な群れ",desc:"1回のプレイで異常個体を5体生む"},
+  {id:"mutations4",icon:"🦠",name:"完全変異",desc:"1回のプレイで変異を4つ獲得する"},
+  {id:"lockdownClear",icon:"🔒",name:"封鎖寸前",desc:"封鎖カウントダウン中にクリアする"}
+];
+const RECORD_KEY="patientZeroRecordsV1";
+function emptyRecords(){
+  return {maps:{},achievements:{},codexMutations:{},codexSpecials:{},totalPlays:0,totalClears:0};
+}
+function loadRecords(){
+  try{
+    const data=JSON.parse(localStorage.getItem(RECORD_KEY)||"null");
+    return data&&typeof data==="object"?Object.assign(emptyRecords(),data):emptyRecords();
+  }catch(e){ return emptyRecords(); }
+}
+let records=loadRecords();
+let countNextReset=false;
+function saveRecords(){
+  try{ localStorage.setItem(RECORD_KEY,JSON.stringify(records)); }catch(e){}
+}
+function mapRecord(id){
+  if(!records.maps[id]) records.maps[id]={plays:0,clears:0,bestRate:0,bestTurns:null,bestRank:"",bestScore:0};
+  return records.maps[id];
+}
+const RANK_ORDER={"":0,C:1,B:2,A:3,S:4};
+function clearScore(rate){
+  return Math.round(rate+Math.max(0,24-S.turn)*2+Math.max(0,100-S.alert)*.25+
+    Math.max(0,S.patient.hp)*3+S.specialsBorn*4);
+}
+function rankForScore(score){ return score>=130?"S":score>=115?"A":score>=100?"B":"C"; }
+function recordRun(clear){
+  if(S.recorded) return {rank:"",score:0,newRecords:[],unlocked:[]};
+  S.recorded=true;
+  const rec=mapRecord(S.mapId);
+  const rate=Math.round(infectedCount()/TOTAL*100);
+  const score=clear?clearScore(rate):0;
+  const rank=clear?rankForScore(score):"";
+  const newRecords=[];
+  if(rate>rec.bestRate){ if(rec.bestRate>0||clear) newRecords.push(`最高感染率 ${rate}%`); rec.bestRate=rate; }
+  if(clear){
+    rec.clears++; records.totalClears++;
+    if(rec.bestTurns===null||S.turn<rec.bestTurns){
+      if(rec.bestTurns!==null) newRecords.push(`最速クリア ${S.turn}ターン`);
+      rec.bestTurns=S.turn;
+    }
+    if(RANK_ORDER[rank]>RANK_ORDER[rec.bestRank]){
+      if(rec.bestRank) newRecords.push(`最高ランク ${rank}`);
+      rec.bestRank=rank;
+    }
+    if(score>rec.bestScore) rec.bestScore=score;
+  }
+  const checks={
+    firstClear:clear,
+    clearSupermarket:clear&&S.mapId==="supermarket",
+    clearHospital:clear&&S.mapId==="hospital",
+    clearStation:clear&&S.mapId==="station",
+    clearAll:Object.keys(MAPS).every(id=>(records.maps[id]?.clears||0)>0),
+    rate90:clear&&rate>=90,
+    noDamage:clear&&!S.patientDamaged,
+    noGuard:clear&&!S.guardSpawned,
+    fastClear:clear&&S.turn<=12,
+    specials5:S.specialsBorn>=5,
+    mutations4:S.mutations.length>=4,
+    lockdownClear:clear&&S.lockdown!==null
+  };
+  const unlocked=[];
+  for(const a of ACHIEVEMENTS){
+    if(checks[a.id]&&!records.achievements[a.id]){
+      records.achievements[a.id]=true;
+      unlocked.push(a);
+    }
+  }
+  saveRecords();
+  renderRecords();
+  return {rank,score,newRecords,unlocked};
+}
+function renderRecords(){
+  for(const id of Object.keys(MAPS)){
+    const el=document.getElementById("record-"+id);
+    if(!el) continue;
+    const r=mapRecord(id);
+    el.textContent=r.clears>0
+      ? `🏆 クリア${r.clears}回／最高${r.bestRate}%／最速${r.bestTurns}ターン／最高ランク${r.bestRank}`
+      : r.plays>0?`未クリア／最高感染率${r.bestRate}%／${r.plays}プレイ`:"未プレイ";
+  }
+  const summary=document.getElementById("recordSummary");
+  if(summary){
+    const got=Object.keys(records.achievements).length;
+    summary.textContent=`総プレイ ${records.totalPlays}回／総クリア ${records.totalClears}回／実績 ${got}/${ACHIEVEMENTS.length}`;
+  }
+}
+function showCollection(kind){
+  const title=document.getElementById("collectionTitle");
+  const body=document.getElementById("collectionBody");
+  if(kind==="achievements"){
+    title.textContent="🏆 実績";
+    body.innerHTML=`<div class="collectionGrid">${ACHIEVEMENTS.map(a=>{
+      const got=!!records.achievements[a.id];
+      return `<div class="collectionItem${got?"":" locked"}"><b>${got?a.icon:"🔒"} ${a.name}</b>${a.desc}</div>`;
+    }).join("")}</div>`;
+  }else{
+    title.textContent="📖 図鑑";
+    const mut=MUTATIONS.map(m=>{
+      const n=records.codexMutations[m.id]||0;
+      return `<div class="collectionItem${n?"":" locked"}"><b>${n?m.icon:"❔"} ${n?m.name:"？？？"}</b>${n?`${m.desc}<br>獲得 ${n}回`:"まだ獲得していない"}</div>`;
+    }).join("");
+    const spec=Object.entries(SPECIALS).map(([id,sp])=>{
+      const n=records.codexSpecials[id]||0;
+      return `<div class="collectionItem${n?"":" locked"}"><b>${n?sp.icon:"❔"} ${n?sp.name:"？？？"}</b>${n?`${sp.desc}<br>誕生 ${n}体`:"まだ生まれていない"}</div>`;
+    }).join("");
+    body.innerHTML=`<h3>変異</h3><div class="collectionGrid">${mut}</div><h3>異常個体</h3><div class="collectionGrid">${spec}</div>`;
+  }
+  document.getElementById("collectionModal").classList.add("show");
+}
+
 let currentMapId = "supermarket";
 let MAP = MAPS[currentMapId].layout;
 let W = MAP[0].length, H = MAP.length;
@@ -859,6 +1009,8 @@ function showMutationChoices(){
     selected=null;
     confirmBtn.disabled=true;
     S.mutations.push(m.id);
+    records.codexMutations[m.id]=(records.codexMutations[m.id]||0)+1;
+    saveRecords();
     S.mutationQueue--;
     if(m.id==="thickSkin"){
       S.patient.hp+=3;
@@ -904,6 +1056,7 @@ function finishGame(type,reason,resultText){
   S.over=true;
   S.resultType=type;
   S.resultReason=reason;
+  S.reward=recordRun(type==="clear");
   S.result=resultText;
   stopBgm();
   log(resultText);
@@ -922,6 +1075,12 @@ function showResult(){
   document.getElementById("resultIcon").textContent=clear?"🎉":"💀";
   document.getElementById("resultTitle").textContent=clear?"GAME CLEAR":"GAME OVER";
   document.getElementById("resultReason").textContent=S.resultReason;
+  const reward=S.reward||{rank:"",score:0,newRecords:[],unlocked:[]};
+  document.getElementById("resultRank").textContent=clear?`ランク ${reward.rank}（${reward.score}点）`:"";
+  const rewardLines=[];
+  if(reward.newRecords.length) rewardLines.push("✨ NEW RECORD："+reward.newRecords.join("／"));
+  if(reward.unlocked.length) rewardLines.push("🏆 実績解除："+reward.unlocked.map(a=>`${a.icon} ${a.name}`).join("／"));
+  document.getElementById("resultRewards").textContent=rewardLines.join("\n");
   document.getElementById("resultInfection").textContent=Math.round(infected/TOTAL*100)+"%";
   document.getElementById("resultInfected").textContent=infected+"人";
   document.getElementById("resultTurns").textContent=S.turn;
@@ -1005,7 +1164,7 @@ function reset(mapId=currentMapId){
     noise:null, guardSpawned:false, lockdown:null, shutterClosed:false,
     over:false, result:"", busy:false, logs:[],
     mutations:[], mutationQueue:0, nextMutationIndex:0,
-    resultType:"", resultReason:"", specialsBorn:0,
+    resultType:"", resultReason:"", specialsBorn:0, patientDamaged:false, recorded:false, reward:null,
     trainCountdown:map.trainEvery||0, trainsArrived:0,
     patient:{id:0,kind:"patient",x:start.x,y:start.y,hp:6,ap:3,hidden:false},
     patientMaxHp:6,
@@ -1025,6 +1184,12 @@ function reset(mapId=currentMapId){
     });
   }
   if(bgmStarted||audioCtx) startBgm();
+  if(countNextReset){
+    countNextReset=false;
+    records.totalPlays++;
+    mapRecord(currentMapId).plays++;
+    saveRecords();
+  }
   initBoard();
   log(`${map.icon} ${map.name}の${start.label}で目覚めた。まずは静かに噛んで回ろう。`);
   if(map.id==="hospital") log("患者は逃げるのが遅いが、看護師の通報が早い。");
@@ -1040,6 +1205,7 @@ function showTitle(){
   document.getElementById("titleScreen")?.classList.add("show");
   if(S) S.busy=true;
   if(audioCtx) startBgm();
+  renderRecords();
   render();
 }
 function startMap(mapId){
@@ -1262,11 +1428,16 @@ document.querySelectorAll("[data-command]").forEach(b=>{
   });
 });
 document.querySelectorAll("[data-map]").forEach(b=>{
-  b.addEventListener("click",()=>startMap(b.dataset.map));
+  b.addEventListener("click",()=>{ countNextReset=true; startMap(b.dataset.map); });
 });
-document.getElementById("restartBtn").addEventListener("click",()=>reset(currentMapId));
+document.getElementById("restartBtn").addEventListener("click",()=>{ countNextReset=true; reset(currentMapId); });
 document.getElementById("titleBtn").addEventListener("click",showTitle);
-document.getElementById("resultRestartBtn").addEventListener("click",()=>reset(currentMapId));
+document.getElementById("achievementsBtn").addEventListener("click",()=>showCollection("achievements"));
+document.getElementById("codexBtn").addEventListener("click",()=>showCollection("codex"));
+document.getElementById("collectionCloseBtn").addEventListener("click",()=>{
+  document.getElementById("collectionModal").classList.remove("show");
+});
+document.getElementById("resultRestartBtn").addEventListener("click",()=>{ countNextReset=true; reset(currentMapId); });
 document.getElementById("resultTitleBtn").addEventListener("click",showTitle);
 document.getElementById("resultCloseBtn").addEventListener("click",()=>{
   document.getElementById("resultModal").classList.remove("show");
@@ -1324,6 +1495,7 @@ function guardTurn(g){
   if(dist(g,target)>1) moveToward(g,target,2,true);
   if(dist(g,target)<=1){
     target.hp--;
+    if(target.kind==="patient") S.patientDamaged=true;
     addEffect(target.x,target.y,"damage","-1");
     playSound("damage");
     addAlert(1);
@@ -1509,7 +1681,11 @@ async function endTurn(){
           if(Math.random()<.2) bite(target,false,"outbreak");
         }
       }
-      if(special) S.specialsBorn++;
+      if(special){
+        S.specialsBorn++;
+        records.codexSpecials[special]=(records.codexSpecials[special]||0)+1;
+        saveRecords();
+      }
       setNoise(h.x,h.y);
       addEffect(h.x,h.y,"turn",special?SPECIALS[special].name+"！":"感染！");
       playSound(special?"abnormal":"turn");
@@ -1587,6 +1763,7 @@ document.addEventListener("dblclick",event=>event.preventDefault());
 initBoard();
 reset("supermarket");
 showTitle();
+renderRecords();
 </script>
 </body>
 </html>
