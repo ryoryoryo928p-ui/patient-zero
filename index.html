@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.11.1</title>
+<title>患者ゼロ — 試作v0.12</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -215,7 +215,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.11.1｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
+  <div class="sub">試作v0.12｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
@@ -288,6 +288,8 @@
         <button data-map="supermarket"><span class="btnLabel">🛒 スーパー</span><span class="btnDesc">難易度：普通／19×13・27人（店員4・客23）<br>棚とレジの標準マップ。まずはここから。<span class="mapRecord" id="record-supermarket"></span></span></button>
         <button data-map="hospital"><span class="btnLabel">🏥 病院</span><span class="btnDesc">難易度：やや難／20×14・22人（看護師5・患者17）<br>患者は逃げるのが遅いが、看護師の通報が早い。<span class="mapRecord" id="record-hospital"></span></span></button>
         <button data-map="station"><span class="btnLabel">🚉 駅</span><span class="btnDesc">難易度：やや難／22×14・32人（駅員5・乗客27）<br>人が多く広い。7ターンごとに電車が来て、ホームの人が逃げ、新しい乗客が入る。<span class="mapRecord" id="record-station"></span></span></button>
+        <button data-map="school"><span class="btnLabel">🏫 学校</span><span class="btnDesc">難易度：普通／21×14・28人（教師5・生徒23）<br>生徒は教室に固まる。6ターンごとのチャイムで教室へ集まる。<span class="mapRecord" id="record-school"></span></span></button>
+        <button data-map="police"><span class="btnLabel">🚓 警察署</span><span class="btnDesc">難易度：難／18×12・18人（警察官6・来訪者12）<br>狭くて密度が高い。警察官は反撃し、封鎖も早い。<span class="mapRecord" id="record-police"></span></span></button>
       </div>
       <div id="recordSummary" class="recordSummary"></div>
       <div class="recordButtons">
@@ -360,7 +362,7 @@
       <p>「隠れる」と隣以外から気づかれなくなる。「叫ぶ」とゾンビが集まってくるが、警戒度が5上がる。</p>
       <p>他のゾンビは半自動で人間を襲う。命令で方向は付けられるが、群れが増えるほど言うことを聞かなくなる。「集まれ」は自分の近くへ、「散れ」は別々の人間へ、「静かに」はその場でほぼ襲わず、「襲え」は2マス追いかける。</p>
       <p>騒ぎが大きくなると警戒度が上がり、警備員が来て、やがて封鎖が始まる。封鎖前に感染率70%へ達すれば勝ち。患者ゼロが倒れるか、封鎖が完了すれば負け。</p>
-      <p>病院では患者が逃げるのが遅い代わりに、看護師の通報が早い。駅では6ターンごとに電車が来て、ホームの人間が逃げ、新しい乗客が入ってくる。</p>
+      <p>病院では患者が逃げるのが遅い代わりに、看護師の通報が早い。駅では7ターンごとに電車が来て、ホームの人間が逃げ、新しい乗客が入ってくる。学校は1マップクリアで解放され、生徒が教室に固まり、6ターンごとのチャイムで教室へ集まる。警察署は2マップクリアで解放され、警察官が反撃し、封鎖も早い。</p>
       <p>感染者が3・7・11・15人に達すると変異を1つ選べる。発症時に異常個体になることがあり、🏃疾走体は速く、🦍巨体は硬く、📣叫喚体は群れを呼び、🍄胞子体は隣へ感染を広げ、🕷️這行体は障害物を越え、🗣️模倣体は人間を引き寄せ、💣膨張体は倒されると破裂する。</p>
       <p>凡例：🧟‍♂️患者ゼロ／🧟ゾンビ／🤢潜伏中／👮警備員／🟩出口</p>
     </details>
@@ -456,6 +458,62 @@ const MAPS = {
       "#PPPPPPPPPPPPPPPPPPPP#",
       "#####TTT######TTT#####"
     ]
+  },
+  school:{
+    id:"school", name:"学校", icon:"🏫", place:"学校",
+    total:28, staff:5, guardAt:62, lockAt:88, lockTurns:6, unlockClears:1, bellEvery:6, alertRate:.85,
+    staffName:"教師", customerName:"生徒", guardName:"警備員",
+    staffIcon:"🧑‍🏫", customerIcon:"🎒", lockdownName:"校門封鎖",
+    callChance:.35, callAlert:2, spawnDist:5, clusterSpawn:true,
+    tileIcons:{S:"▦",R:"▣"},
+    starts:[
+      {x:1,y:1,label:"保健室"},{x:19,y:1,label:"体育倉庫"},
+      {x:1,y:11,label:"空き教室"},{x:19,y:11,label:"裏門付近"}
+    ],
+    guardSpots:[{x:10,y:6},{x:9,y:6},{x:11,y:6},{x:10,y:5}],
+    layout:[
+      "#####################",
+      "#B...#....#....#...B#",
+      "#.SS.#.SS.#.SS.#.SS.#",
+      "#....#....#....#....#",
+      "#..#....#....#...#..#",
+      "#...................#",
+      "#.......RRRRR.......#",
+      "#...................#",
+      "#..#....#....#...#..#",
+      "#....#....#....#....#",
+      "#.SS.#.SS.#.SS.#.SS.#",
+      "#B...#....#....#...B#",
+      "#...................#",
+      "#########DDD#########"
+    ]
+  },
+  police:{
+    id:"police", name:"警察署", icon:"🚓", place:"警察署",
+    total:18, staff:6, guardAt:35, lockAt:80, lockTurns:5, unlockClears:2, alertRate:1.05,
+    staffName:"警察官", customerName:"来訪者", guardName:"機動隊員",
+    staffIcon:"👮", customerIcon:"👤", lockdownName:"署内封鎖",
+    callChance:.45, callAlert:3, spawnDist:3, counterattack:true,
+    tileIcons:{S:"▦",R:"▣"},
+    starts:[
+      {x:1,y:1,label:"留置場付近"},{x:16,y:1,label:"倉庫"},
+      {x:1,y:10,label:"駐車場側"},{x:16,y:10,label:"裏口付近"}
+    ],
+    guardSpots:[{x:8,y:6},{x:9,y:6},{x:8,y:5},{x:9,y:7}],
+    layout:[
+      "##################",
+      "#BBB..#....#..BBB#",
+      "#B....#....#....B#",
+      "#.....#....#.....#",
+      "#..#......#...#..#",
+      "#.......RR.......#",
+      "#................#",
+      "#..#....##....#..#",
+      "#....#......#....#",
+      "#.SS.#..SS..#.SS.#",
+      "#................#",
+      "#######DDD########"
+    ]
   }
 };
 
@@ -464,7 +522,9 @@ const ACHIEVEMENTS=[
   {id:"clearSupermarket",icon:"🛒",name:"スーパー陥落",desc:"スーパーをクリアする"},
   {id:"clearHospital",icon:"🏥",name:"病院陥落",desc:"病院をクリアする"},
   {id:"clearStation",icon:"🚉",name:"駅陥落",desc:"駅をクリアする"},
-  {id:"clearAll",icon:"🌆",name:"街は感染した",desc:"3マップすべてをクリアする"},
+  {id:"clearSchool",icon:"🏫",name:"学校陥落",desc:"学校をクリアする"},
+  {id:"clearPolice",icon:"🚓",name:"警察署陥落",desc:"警察署をクリアする"},
+  {id:"clearAll",icon:"🌆",name:"街は感染した",desc:"5マップすべてをクリアする"},
   {id:"rate90",icon:"☣️",name:"ほぼ全滅",desc:"感染率90%以上でクリアする"},
   {id:"noDamage",icon:"🩸",name:"無傷の患者ゼロ",desc:"患者ゼロがダメージを受けずにクリアする"},
   {id:"noGuard",icon:"🫥",name:"誰にも気づかれず",desc:"警備員を出現させずにクリアする"},
@@ -524,6 +584,8 @@ function recordRun(clear){
     clearSupermarket:clear&&S.mapId==="supermarket",
     clearHospital:clear&&S.mapId==="hospital",
     clearStation:clear&&S.mapId==="station",
+    clearSchool:clear&&S.mapId==="school",
+    clearPolice:clear&&S.mapId==="police",
     clearAll:Object.keys(MAPS).every(id=>(records.maps[id]?.clears||0)>0),
     rate90:clear&&rate>=90,
     noDamage:clear&&!S.patientDamaged,
@@ -544,14 +606,25 @@ function recordRun(clear){
   renderRecords();
   return {rank,score,newRecords,unlocked};
 }
+function clearedMapCount(){
+  return Object.keys(MAPS).filter(id=>(records.maps[id]?.clears||0)>0).length;
+}
+function mapUnlocked(id){
+  return clearedMapCount()>=(MAPS[id].unlockClears||0);
+}
 function renderRecords(){
   for(const id of Object.keys(MAPS)){
     const el=document.getElementById("record-"+id);
     if(!el) continue;
     const r=mapRecord(id);
-    el.textContent=r.clears>0
-      ? `🏆 クリア${r.clears}回／最高${r.bestRate}%／最速${r.bestTurns}ターン／最高ランク${r.bestRank}`
-      : r.plays>0?`未クリア／最高感染率${r.bestRate}%／${r.plays}プレイ`:"未プレイ";
+    const unlocked=mapUnlocked(id);
+    const btn=document.querySelector(`[data-map="${id}"]`);
+    if(btn) btn.disabled=!unlocked;
+    el.textContent=!unlocked
+      ? `🔒 どれか${MAPS[id].unlockClears}マップをクリアで解放（現在${clearedMapCount()}マップ）`
+      : r.clears>0
+        ? `🏆 クリア${r.clears}回／最高${r.bestRate}%／最速${r.bestTurns}ターン／最高ランク${r.bestRank}`
+        : r.plays>0?`未クリア／最高感染率${r.bestRate}%／${r.plays}プレイ`:"未プレイ";
   }
   const summary=document.getElementById("recordSummary");
   if(summary){
@@ -735,6 +808,16 @@ function startBgm(){
         }else if(mapId==="hospital"){
           const every=tension>.65?2:4;
           if(step%every===0) bgmNote(880,880,.07,"sine",.06+tension*.03);
+        }else if(mapId==="school"){
+          if(step%16===0){
+            bgmNote(659.25,659.25,.35,"sine",.05);
+            bgmNote(523.25,523.25,.35,"sine",.05,.22);
+            bgmNote(587.33,587.33,.35,"sine",.05,.44);
+            bgmNote(392,392,.5,"sine",.045,.66);
+          }
+        }else if(mapId==="police"){
+          if(step%8===0) bgmNote(1180,1180,.05,"square",.018);
+          if(step%16===8){ bgmNote(660,880,.45,"sine",.025); bgmNote(880,660,.45,"sine",.022,.45); }
         }else if(mapId==="station"){
           if(step%16===0){
             bgmNote(659.25,659.25,.2,"triangle",.055);
@@ -1166,7 +1249,7 @@ function reset(mapId=currentMapId){
     over:false, result:"", busy:false, logs:[],
     mutations:[], mutationQueue:0, nextMutationIndex:0,
     resultType:"", resultReason:"", specialsBorn:0, patientDamaged:false, recorded:false, reward:null,
-    trainCountdown:map.trainEvery||0, trainsArrived:0,
+    trainCountdown:map.trainEvery||0, trainsArrived:0, bellCountdown:map.bellEvery||0,
     patient:{id:0,kind:"patient",x:start.x,y:start.y,hp:6,ap:3,hidden:false},
     patientMaxHp:6,
     humans:[], zombies:[]
@@ -1177,8 +1260,15 @@ function reset(mapId=currentMapId){
     if(t==="." && dist({x,y},S.patient)>map.spawnDist) spawnCells.push({x,y});
   }
   shuffle(spawnCells);
+  let orderedCells=spawnCells;
+  if(map.clusterSpawn){
+    const staffCells=spawnCells.filter(p=>p.y>=5&&p.y<=7);
+    const studentCells=spawnCells.filter(p=>p.y<=3||p.y>=9);
+    const otherCells=spawnCells.filter(p=>!staffCells.includes(p)&&!studentCells.includes(p));
+    orderedCells=[...staffCells,...studentCells,...otherCells];
+  }
   for(let i=0;i<TOTAL;i++){
-    const p=spawnCells[i];
+    const p=orderedCells[i];
     S.humans.push({
       id:nextId++,kind:"human",role:i<map.staff?"staff":"customer",x:p.x,y:p.y,
       state:"healthy",timer:0,hp:2,counts:true,escaped:false,callCd:0
@@ -1195,6 +1285,8 @@ function reset(mapId=currentMapId){
   log(`${map.icon} ${map.name}の${start.label}で目覚めた。まずは静かに噛んで回ろう。`);
   if(map.id==="hospital") log("患者は逃げるのが遅いが、看護師の通報が早い。");
   if(map.id==="station") log("7ターンごとに電車が来る。ホームの人間は逃げ、新しい乗客が入る。");
+  if(map.id==="school") log("生徒は教室に固まっている。6ターンごとのチャイムで教室へ集まる。");
+  if(map.id==="police") log("警察官は反撃してくる。警備員と封鎖も早い。");
   render();
 }
 function showTitle(){
@@ -1249,7 +1341,8 @@ function render(){
   const map=currentMap();
   document.getElementById("mapInfo").textContent=
     `${map.icon} ${map.name}｜開始：${S.startLabel}｜封鎖前に感染率70%（${WIN_COUNT}/${TOTAL}人）`+
-    (map.id==="station"?`｜次の電車まで${S.trainCountdown}ターン`:"");
+    (map.id==="station"?`｜次の電車まで${S.trainCountdown}ターン`:"")+
+    (map.id==="school"?`｜次のチャイムまで${S.bellCountdown}ターン`:"");
   document.getElementById("turn").textContent=S.turn;
   document.getElementById("ap").textContent="●".repeat(S.patient.ap)+"○".repeat(3-S.patient.ap);
   document.getElementById("hp").textContent=Math.max(0,S.patient.hp);
@@ -1534,6 +1627,30 @@ function humanTurn(h){
     return;
   }
   if(h.role==="guard"){ guardTurn(h); return; }
+  if(currentMap().counterattack&&h.role==="staff"){
+    const target=S.zombies.find(z=>dist(h,z)<=1);
+    if(target&&Math.random()<.35){
+      target.hp--;
+      addEffect(target.x,target.y,"damage","反撃！");
+      playSound("damage");
+      addAlert(1);
+      log(`👮 警察官がゾンビに反撃した。`);
+      if(target.hp<=0){
+        const wasBloater=target.special==="bloater";
+        const bx=target.x, by=target.y;
+        S.zombies=S.zombies.filter(z=>z!==target);
+        log("ゾンビが1体倒された。");
+        if(wasBloater){
+          addEffect(bx,by,"bite","破裂！");
+          addAlert(6,"膨張体が破裂した！");
+          for(const o of S.humans.filter(o=>o.state==="healthy"&&!o.escaped&&dist(o,{x:bx,y:by})<=1)){
+            bite(o,false,"bloater");
+          }
+        }
+      }
+      return;
+    }
+  }
   const mimic=S.zombies.find(z=>z.special==="mimic"&&dist(h,z)<=4&&los(h,z));
   if(mimic&&Math.random()<(h.role==="staff"?.25:.45)){
     moveToward(h,mimic,1,true);
@@ -1551,7 +1668,8 @@ function humanTurn(h){
   if(panic){
     fleeToExit(h,map.patientSlow&&h.role==="customer"?1:((S.turn+h.id)%2===0?2:1));
   }else if(suspicious){
-    if(Math.random()<.7) fleeToExit(h,1);
+    if(map.id==="school"&&h.role==="customer"&&S.alert>=45) fleeToExit(h,2);
+    else if(Math.random()<.7) fleeToExit(h,1);
   }else if(Math.random()<.65){
     const options=DIRS.map(([dx,dy])=>({x:h.x+dx,y:h.y+dy}))
       .filter(p=>passable(p.x,p.y,h)&&tile(p.x,p.y)!=="D");
@@ -1612,6 +1730,17 @@ function zombieTurn(z){
   if(target) moveToward(z,target,speed,true);
   const after=healthy.find(h=>h.state==="healthy"&&dist(z,h)<=1);
   if(after) bite(after);
+}
+function bellEvent(){
+  playSound("warning");
+  log("🔔 チャイムが鳴った。生徒が教室へ集まっていく。");
+  const centers=[{x:2,y:2},{x:7,y:2},{x:12,y:2},{x:17,y:2},
+                 {x:2,y:10},{x:7,y:10},{x:12,y:10},{x:17,y:10}];
+  if(S.alert>=65) return;
+  for(const h of S.humans.filter(h=>h.role==="customer"&&h.state==="healthy"&&!h.escaped)){
+    const center=[...centers].sort((a,b)=>dist(h,a)-dist(h,b))[0];
+    moveToward(h,center,1,false);
+  }
 }
 function trainEvent(){
   const map=currentMap();
@@ -1722,6 +1851,14 @@ async function endTurn(){
   if(S.commandTurns>0){ S.commandTurns--; if(S.commandTurns===0) S.command=null; }
   if(S.commandCd>0) S.commandCd--;
 
+  if(currentMap().id==="school"&&!S.over){
+    S.bellCountdown--;
+    if(S.bellCountdown<=0){
+      bellEvent();
+      S.bellCountdown=currentMap().bellEvery;
+      if(checkEnd()){ S.busy=false; render(); return; }
+    }
+  }
   if(currentMap().id==="station"&&!S.over){
     S.trainCountdown--;
     if(S.trainCountdown<=0){
