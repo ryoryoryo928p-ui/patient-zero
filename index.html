@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>患者ゼロ — 試作v0.11</title>
+<title>患者ゼロ — 試作v0.11.1</title>
 <style>
   :root{
     --bg:#10140f; --panel:#1a2118; --panel2:#232d20; --text:#edf2e4; --muted:#aeb9a2;
@@ -84,6 +84,7 @@
     padding:18px; background:rgba(5,8,5,.78); backdrop-filter:blur(3px);
   }
   .modalOverlay.show{display:flex;}
+  #collectionModal{z-index:70;}
   .titleScreen{
     position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
     padding:16px; background:radial-gradient(circle at 50% 0%, #2b3a24 0, rgba(8,12,7,.96) 62%);
@@ -214,7 +215,7 @@
 <body>
 <main>
   <h1>🧟 患者ゼロ</h1>
-  <div class="sub">試作v0.11｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
+  <div class="sub">試作v0.11.1｜<span id="mapInfo">マップを選んで感染を広げよう</span></div>
 
   <section class="panel">
     <div class="stats">
